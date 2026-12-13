@@ -1395,7 +1395,7 @@ function orderCard(o){
           : `Habari ${first}, oda yako ${o.order_number} imefika ✅ Asante kwa kuchagua Mombasafish 🐟`
     };
     const pinfo = unpaid ? null : payInfo(o), owes = pinfo && !pinfo.full && pinfo.bal > 0;
-    if(owes && msgs[3]) msgs[3] += ` Salio la kulipa ukipokea: ${kes(pinfo.bal)} (M-Pesa Till 9948037).`;
+    if(owes && msgs[3]) msgs[3] += ` Salio la kulipa ukipokea: ${kes(pinfo.bal)} (M-Pesa Till 4515459).`;
     if(owes && msgs[2]) msgs[2] += ` Salio: ${kes(pinfo.bal)}, utalipa ukipokea.`;
     const notifyMsg = msgs[o.stage];
     const trackMsg = `Habari ${first}, fuatilia oda yako ${o.order_number} hapa: ${trackUrl}`;
@@ -1459,7 +1459,7 @@ function orderCard(o){
     // Unpaid: no notify-dispatch message; instead a clear "send payment link" prompt
     const payUrl = `https://mombasafishteam.netlify.app/?order=${encodeURIComponent(o.order_number)}&code=${encodeURIComponent(o.tracking_code||'')}`;
     const toPay = payTotal(o);
-    const payMsg = `Habari ${first}, oda yako ${o.order_number} imepokelewa.${toPay ? ` Jumla ya kulipa: ${kes(toPay.total)}${toPay.delivery ? ` (pamoja na usafiri ${kes(toPay.delivery)})` : ''}${toPay.discount ? ` baada ya punguzo la ${kes(toPay.discount)}` : ''}.` : ''} Tafadhali lipa na M-Pesa Buy Goods Till 9948037 (Hemed Yakub) kukamilisha. Fuatilia hapa: ${payUrl}`;
+    const payMsg = `Habari ${first}, oda yako ${o.order_number} imepokelewa.${toPay ? ` Jumla ya kulipa: ${kes(toPay.total)}${toPay.delivery ? ` (pamoja na usafiri ${kes(toPay.delivery)})` : ''}${toPay.discount ? ` baada ya punguzo la ${kes(toPay.discount)}` : ''}.` : ''} Tafadhali lipa na M-Pesa Buy Goods Till 4515459 (Hemed Yakub Hanzuan) kukamilisha. Fuatilia hapa: ${payUrl}`;
     const payBlock = unpaid
       ? `<div class="pay-flag">⏳ Awaiting payment — do not pack or source yet</div>
          ${o.contact ? `<a class="notify pay-notify" href="https://wa.me/${wa}?text=${encodeURIComponent(payMsg)}" target="_blank" rel="noopener">💬 Send payment link to ${first||'customer'}</a>` : ''}
@@ -1847,7 +1847,7 @@ function payInfo(o){
   return { rows, paid, total, bal, pct, full: total != null && paid >= total };
 }
 function balanceMsg(o, p, first, trackUrl){
-  return `Habari ${first}, tumepokea ${kes(p.paid)} kwa oda yako ${o.order_number} 🙏 Salio ni ${kes(p.bal)} — utalipa ukipokea mzigo. Lipa na M-Pesa Buy Goods Till 9948037 (Hemed Yakub). Fuatilia hapa: ${trackUrl}`;
+  return `Habari ${first}, tumepokea ${kes(p.paid)} kwa oda yako ${o.order_number} 🙏 Salio ni ${kes(p.bal)} — utalipa ukipokea mzigo. Lipa na M-Pesa Buy Goods Till 4515459 (Hemed Yakub Hanzuan). Fuatilia hapa: ${trackUrl}`;
 }
 function payBar(o, wa, first, trackUrl){
   const p = payInfo(o); if(!p) return '';
@@ -2365,8 +2365,8 @@ async function submitNewOrder(){
   const msg = paid
     ? `Habari ${first}, asante! Tumepokea malipo yako ${kes(paid)} 🙏 Oda yako ${data.order_number}: ${list}. ${money} Fuatilia hapa: ${link}`
     : depOk
-      ? `Habari ${first}, asante! Tumepokea malipo ya awali (deposit) ${kes(dep)} 🙏 Oda yako ${data.order_number}: ${list}. ${money} Salio ${kes(depBal)} utalipa ukipokea mzigo (M-Pesa Till 9948037). Fuatilia hapa: ${link}`
-      : `Habari ${first}, oda yako ${data.order_number} imepokelewa: ${list}. ${money} Tafadhali lipa na M-Pesa Buy Goods Till 9948037 (Hemed Yakub) kukamilisha. Fuatilia hapa: ${link}`;
+      ? `Habari ${first}, asante! Tumepokea malipo ya awali (deposit) ${kes(dep)} 🙏 Oda yako ${data.order_number}: ${list}. ${money} Salio ${kes(depBal)} utalipa ukipokea mzigo (M-Pesa Till 4515459). Fuatilia hapa: ${link}`
+      : `Habari ${first}, oda yako ${data.order_number} imepokelewa: ${list}. ${money} Tafadhali lipa na M-Pesa Buy Goods Till 4515459 (Hemed Yakub Hanzuan) kukamilisha. Fuatilia hapa: ${link}`;
   $('noDoneNo').textContent = data.order_number;
   $('noDoneCode').textContent = data.tracking_code;
   $('noDoneSum').innerHTML = `${esc(name)} · ${esc(dest ? dest + ', ' : '')}${esc(county)}${data.delivery_type === 'pickup' ? ' · collects at the shop' : ''}<br>Items total <b>${kes(data.items_total)}</b>${dlv ? ` + delivery (${esc(dlv.courier)}) <b>${kes(dlv.kes)}</b>` : ''}${dskOk ? ` − discount <b>${kes(dskOk)}</b>` : ''}${dlv || dskOk ? ` = <b>${kes(toPay)}</b>` : ''} · ` +

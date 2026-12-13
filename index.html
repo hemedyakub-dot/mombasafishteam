@@ -724,7 +724,7 @@ async function track(){
     $('rExtra').innerHTML =
       `<div class="pay-note">
          <strong>Lipa kukamilisha oda yako · Pay to confirm your order</strong>
-         Lipa na M-Pesa — Buy Goods Till <b>9948037</b> (Hemed Yakub).
+         Lipa na M-Pesa — Buy Goods Till <b>4515459</b> (Hemed Yakub Hanzuan).
          Ukisha lipa, oda yako itathibitishwa hapa moja kwa moja.
        </div>`;
     $('rExtra').classList.remove('hidden');
@@ -803,7 +803,7 @@ function renderPayment(p, hit){
     <div class="pbx-of">${total != null ? `imelipwa kati ya ${K(total)} · paid of ${K(total)}` : 'imelipwa · paid'}</div>
     <div class="pbx-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${pct}% paid"><i></i></div>
     <div class="pbx-pct"><span>${pct}% imelipwa</span>${!full && bal != null ? `<b>Salio ${K(bal)}</b>` : ''}</div>
-    ${!full && bal ? `<div class="pbx-sub">${hit.stage >= 4 ? 'Tafadhali lipa salio · Please pay the balance' : 'Salio utalipa ukipokea mzigo · Pay the balance when your order arrives'} — M-Pesa Buy Goods Till <b>9948037</b> (Hemed Yakub).</div>` : ''}
+    ${!full && bal ? `<div class="pbx-sub">${hit.stage >= 4 ? 'Tafadhali lipa salio · Please pay the balance' : 'Salio utalipa ukipokea mzigo · Pay the balance when your order arrives'} — M-Pesa Buy Goods Till <b>4515459</b> (Hemed Yakub Hanzuan).</div>` : ''}
     ${pays.length ? `<div class="pbx-list">${pays.map(x => `<div><span>${KIND[x.kind] || 'Malipo · Payment'} · ${day(x.at)}</span><span>${K(x.kes)}</span></div>`).join('')}</div>` : ''}`;
   extra.appendChild(box); extra.classList.remove('hidden');
   requestAnimationFrame(() => requestAnimationFrame(() => { box.querySelector('.pbx-track i').style.width = pct + '%'; }));

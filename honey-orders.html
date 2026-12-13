@@ -134,7 +134,7 @@ table.t .r{text-align:right}
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 const sb = createClient('https://tcpqbrchpxpshmqprbkv.supabase.co', 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA');
 const $ = (id) => document.getElementById(id);
-const TILL = '9948037';
+const TILL = '4515459';
 const STATUS = [['pending', 'Pending confirmation'], ['awaiting_payment', 'Awaiting payment'], ['paid', 'Paid'], ['processing', 'Processing'], ['ready', 'Ready for collection'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
 const SLABEL = Object.fromEntries(STATUS);
 let orders = [], staffName = 'staff', isOwner = false, open = null, sheet = null, statusFilter = 'open';
@@ -298,7 +298,7 @@ function sheetHtml(o) {
 function waMessage(o) {
   const lines = (o.items || []).map((i) => `• ${i.product} ${kg(i.kg)} — ${kes(i.line_kes)}`).join('\n');
   const deliv = o.fulfilment === 'pickup' ? 'Pickup' : (o.delivery_kes == null ? 'Delivery: we will confirm the cost' : 'Delivery: ' + kes(o.delivery_kes));
-  const pay = ['pending', 'awaiting_payment'].includes(o.status) ? `\n\nTotal to pay: ${kes(total(o))}\nPay by M-Pesa Till ${TILL} (MombasaFish) and send us the M-Pesa message.` : '';
+  const pay = ['pending', 'awaiting_payment'].includes(o.status) ? `\n\nTotal to pay: ${kes(total(o))}\nPay by M-Pesa Till ${TILL} (Hemed Yakub Hanzuan) and send us the M-Pesa message.` : '';
   const grp = [o.extracted_kg > 0 ? `honey ${o.extracted_pricing}` : '', o.honeycomb_kg > 0 ? `honeycomb ${o.honeycomb_pricing}` : ''].filter(Boolean).join(', ') || o.pricing;
   return `Hello ${(o.customer_name || '').split(' ')[0]}, thank you for your MombasaFish honey order ${o.order_number}.\n${lines}\nHoney total (${grp}): ${kes(o.subtotal_kes)}\n${deliv}${pay}\n\nTrack your order: https://mombasafishteam.netlify.app/?order=${encodeURIComponent(o.order_number)}&code=${o.tracking_code}`;
 }

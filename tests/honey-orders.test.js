@@ -127,7 +127,7 @@ const ORDERS = [
   await page.click('.ord[data-ord="NRB-NOV 241"] [data-toggle]');
   await page.click('.ord[data-ord="NRB-NOV 241"] [data-act="wa"]');
   const wurl = decodeURIComponent(await page.evaluate(() => window.__opened || ''));
-  ok(wurl.includes('wa.me/254722000111') && wurl.includes('NRB-NOV 241') && wurl.includes('KES 12,800') && wurl.includes('Till 9948037') && wurl.includes('honey wholesale, honeycomb retail'),
+  ok(wurl.includes('wa.me/254722000111') && wurl.includes('NRB-NOV 241') && wurl.includes('KES 12,800') && wurl.includes('Till 4515459') && wurl.includes('honey wholesale, honeycomb retail'),
     'A23 WhatsApp to the customer with the groups, total and the Till number', wurl.slice(0, 240));
   ok(errors.length === 0, 'A24 no script errors', errors);
   // owner prices
