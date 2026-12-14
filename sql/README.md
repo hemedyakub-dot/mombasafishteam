@@ -30,3 +30,5 @@ drop table public.mfm_shop_trace_links;
 ## WhatsApp inbox (whatsapp.html)
 
 `2026-12-15_whatsapp_inbox.sql`, applied 15 Dec 2026. Messages to 0113 286 336, kept 30 days, and staff replies. Staff replies have their own switch in the private table `wa.config`: `reply_mode` is `off`, `test` (test phone only) or `live`.
+
+`2026-12-15_whatsapp_suggest.sql`, applied 15 Dec 2026, and the Edge Function `supabase/functions/whatsapp-suggest`: "Suggest a reply", written by Claude. It drafts only, staff send. Switch: `ai_enabled` in `wa.config`; daily limit: `ai_daily_limit`. The key is the Edge Function secret `ANTHROPIC_API_KEY`.
