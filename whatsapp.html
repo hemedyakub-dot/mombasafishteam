@@ -70,6 +70,11 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
 .ghost{min-height:40px;padding:0 14px;border:1px solid var(--foam);border-radius:6px;background:none;color:var(--foam);font-weight:600;font-size:14px;cursor:pointer}
 .ghost:hover{background:rgba(127,212,193,.1)}.ghost:disabled{opacity:.6;cursor:default}
 .tools p{flex:1 1 200px;font-size:14px;color:var(--dim)}.tools p.act{color:var(--catch);font-weight:500}
+.file{display:block;margin:4px 0;min-height:40px;padding:0 14px;border:1px solid currentColor;border-radius:6px;background:none;font-weight:600;font-size:14px;cursor:pointer;white-space:normal}
+.file:disabled{opacity:.6;cursor:default}
+.m img,.m video{display:block;max-width:100%;max-height:340px;border-radius:8px;margin:4px 0}
+.m audio{display:block;width:min(300px,64vw);margin:4px 0}
+.m a{color:var(--foam)}
 .hint{font-size:13.5px;color:var(--dim)}
 .hint.bad{color:var(--coral)}
 .closed{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -88,6 +93,7 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
 <body>
 <header>
   <h1>WhatsApp</h1>
+  <button id="alerts" class="plain" type="button" hidden>Turn on alerts</button>
   <a href="staff.html">Dispatch</a>
   <button id="out" class="plain" type="button" hidden>Sign out</button>
 </header>
@@ -173,7 +179,7 @@ async function sendCode() {
     : `We emailed a 6-digit code to ${d.sent_to}. It works for 10 minutes. Check spam if you don't see it.`;
   setTimeout(() => $('codeResend').disabled = false, 45000);
 }
-function lock() { ready = false; clearTimeout(timer); threads = []; data = null; cur = null; for (const k in drafts) delete drafts[k]; $('list').innerHTML = ''; $('msgs').innerHTML = ''; $('app').classList.remove('open'); ['top', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; document.title = 'WhatsApp · MombasaFish team'; }
+function lock() { ready = false; seen = null; dropFiles(); $('alerts').hidden = true; clearTimeout(timer); threads = []; data = null; cur = null; for (const k in drafts) delete drafts[k]; $('list').innerHTML = ''; $('msgs').innerHTML = ''; $('app').classList.remove('open'); ['top', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; document.title = 'WhatsApp · MombasaFish team'; }
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   ['loginView', 'codeView', 'app', 'notice'].forEach((v) => $(v).hidden = true);
@@ -189,7 +195,7 @@ async function boot() {
   const { data: staff, error: e2 } = await sb.from('mfm_staff').select('full_name').eq('user_id', session.user.id).maybeSingle();
   if (e2) { $('notice').textContent = 'Could not load. Check your connection and reload the page.'; $('notice').hidden = false; return; }
   if (!staff) { toast('This account is not registered as staff. Ask Hemed to add you.'); await sb.auth.signOut(); return; }
-  $('app').hidden = false; ready = true;
+  $('app').hidden = false; ready = true; drawAlerts();
   await refresh();
 }
 $('loginForm').addEventListener('submit', async (e) => {
@@ -226,10 +232,10 @@ async function refresh() {
     threads = d.threads || []; replyMode = d.reply_mode; aiOn = d.ai === true;
     const n = replyMode === 'off' ? 'Replies from this page are switched off. You can read messages here and answer from 0787 668 888.' : replyMode === 'test' ? 'Test mode: only the test phone can be replied to.' : '';
     $('notice').textContent = n; $('notice').hidden = !n;
-    drawList();
+    drawList(); announce();
     if (cur) await loadChat(cur, false);
   }
-  if (ready) timer = setTimeout(refresh, document.hidden ? 60000 : 10000);
+  if (ready) timer = setTimeout(refresh, document.hidden ? (alertsOn ? 20000 : 60000) : 10000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
@@ -251,6 +257,7 @@ function drawList() {
 
 async function openChat(p) {
   if (cur) drafts[cur] = $('txt').value;
+  if (p !== cur) dropFiles();
   cur = p; data = null;
   $('none').hidden = true; ['top', 'msgs', 'say'].forEach((v) => $(v).hidden = false); $('orders').hidden = true;
   $('msgs').innerHTML = '<p class="empty">Loading…</p>';
@@ -280,18 +287,56 @@ function drawHead() {
   $('orders').hidden = !o.length;
   $('orders').innerHTML = o.map((x) => `<span><b>${esc(x.order_number)}</b> ${esc(x.status)}. ${esc(x.items)}${x.destination ? ', to ' + esc(x.destination) : ''}</span>`).join('');
 }
+// Photos, voice notes and documents are fetched only when staff press the button, and never kept on the server.
+const SAFE = /^(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|mp4|aac|amr|m4a)|video\/(mp4|3gpp))$/;
+const files = new Map();                                 // message id -> the opened photo or player
+function dropFiles() { for (const f of files.values()) { f.el.querySelector('audio,video')?.pause(); URL.revokeObjectURL(f.url); } files.clear(); }
+function fileBody(m) {
+  const k = KIND[m.kind], pin = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(m.pin || '');
+  if (pin) return `<em>${k}</em><br><a href="https://www.google.com/maps?q=${esc(m.pin)}" target="_blank" rel="noopener">Open in Google Maps</a>`;
+  const what = `<em>${k}${m.txt ? ': ' : ''}</em>${esc(m.txt || '')}${m.fname ? '<br>' + esc(m.fname) : ''}`;
+  if (!m.file) return what + '<small>Ask them to send it to 0787 668 888 to open it.</small>';
+  return `${what}<span data-slot="${esc(m.id)}"><button class="file" type="button" data-file="${esc(m.id)}">${m.kind === 'audio' ? 'Play voice note' : 'Open ' + k.toLowerCase()}</button></span>`;
+}
+async function openFile(b) {
+  const id = b.dataset.file, p = cur, m = data.messages.find((x) => x.id === id), label = b.textContent;
+  b.disabled = true; b.textContent = 'Opening…';
+  const { data: blob, error } = await sb.functions.invoke('whatsapp-media', { body: { id } });
+  if (p !== cur || !ready || files.has(id)) return;
+  if (error) {
+    let t = ''; try { t = (await error.context.json()).error; } catch { /* no details */ }
+    toast(t || 'Could not open it. Check your connection and try again.');
+    const now = document.querySelector(`[data-file="${CSS.escape(id)}"]`); if (now) { now.disabled = false; now.textContent = label; }
+    return;
+  }
+  const type = (m.mime || '').split(';')[0].trim().toLowerCase(), ok = SAFE.test(type);
+  const url = URL.createObjectURL(new Blob([blob], { type: ok ? type : 'application/octet-stream' }));
+  const el = document.createElement('span'), save = document.createElement('a');
+  save.href = url; save.download = m.fname || `whatsapp-${m.kind}${ok ? '.' + type.split('/')[1].replace('jpeg', 'jpg').replace('3gpp', '3gp') : ''}`; save.textContent = 'Save';
+  const tag = !ok ? '' : type.startsWith('image/') ? 'img' : type.startsWith('audio/') ? 'audio' : 'video';
+  if (tag) {
+    const v = document.createElement(tag); v.src = url;
+    if (tag === 'img') { v.alt = 'Photo from the customer'; v.onload = () => { const x = $('msgs'); if (x.scrollHeight - x.scrollTop - x.clientHeight < v.height + 120) x.scrollTop = x.scrollHeight; }; }
+    else { v.controls = true; v.onerror = () => { v.remove(); save.textContent = 'This device cannot play it. Save it instead'; }; }
+    el.append(v);
+  }
+  el.append(save); files.set(id, { el, url }); placeFiles();
+  if (tag === 'audio') el.querySelector('audio')?.play().catch(() => {});
+}
+function placeFiles() { document.querySelectorAll('#msgs [data-slot]').forEach((s) => { const f = files.get(s.dataset.slot); if (f) s.replaceChildren(f.el); }); }
 function drawMsgs() {
+  const playing = [...files.values()].map((f) => f.el.querySelector('audio,video')).filter((v) => v && !v.paused && !v.ended);
   let day = '';
   $('msgs').innerHTML = data.messages.map((m) => {
     const d = dayKey(m.at), head = d !== day ? `<div class="day">${dayName(m.at)}</div>` : ''; day = d;
     if (m.dir === 'in') {
-      const k = KIND[m.kind];
-      const body = k ? `<em>${k}${m.txt ? ': ' : ''}</em>${esc(m.txt || '')}<small>Ask them to send it to 0787 668 888 to open it.</small>` : m.txt ? esc(m.txt) : '<em>Message text was not saved</em>';
+      const body = KIND[m.kind] ? fileBody(m) : m.txt ? esc(m.txt) : '<em>Message text was not saved</em>';
       return `${head}<div class="m in">${body}<small>${clock(m.at)}</small></div>`;
     }
     const auto = m.kind !== 'staff_reply', bad = ['failed', 'held', 'unknown'].includes(m.status);
     return `${head}<div class="m out${auto ? ' auto' : ''}">${esc(m.txt)}<small class="${bad ? 'bad' : ''}">${clock(m.at)} · ${auto ? 'Automatic' : esc(m.who || 'Staff')} · ${STATUS[m.status] || esc(m.status)}</small></div>`;
   }).join('') || '<p class="empty">No messages.</p>';
+  placeFiles(); playing.forEach((v) => v.play().catch(() => {}));      // a redraw must not stop a voice note
 }
 function drawSay() {
   const t = threads.find((x) => x.phone === cur), left = t && t.last_in ? Date.parse(t.last_in) + DAY - Date.now() : 0;
@@ -303,6 +348,51 @@ function drawSay() {
   $('hint').textContent = !open ? 'Opens WhatsApp on this device. Make sure it is signed in to 0787 668 888.' : h >= 1 ? `Sends from 0113 286 336. You can reply here for another ${h} hour${h === 1 ? '' : 's'}.` : 'Sends from 0113 286 336. Less than an hour left to reply here.';
   $('hint').className = 'hint' + (open && h < 1 ? ' bad' : '');
 }
+
+// ------------------------------------------------------------ new-message alerts (only while this page is open)
+let seen = null, sound = null, alertsOn = false;
+try { alertsOn = localStorage.getItem('wa-alerts') === '1'; } catch { /* private window */ }
+function drawAlerts() {
+  $('alerts').hidden = !ready;
+  $('alerts').textContent = !alertsOn ? 'Turn on alerts' : sound && sound.state === 'running' ? 'Alerts on' : 'Tap for sound';
+  $('alerts').setAttribute('aria-pressed', alertsOn);
+}
+async function startSound() {
+  try { sound = sound || new (window.AudioContext || window.webkitAudioContext)(); await sound.resume(); } catch { /* no sound on this device */ }
+  drawAlerts();
+}
+function ding() {
+  if (!sound || sound.state !== 'running') return;
+  [[880, 0], [1175, 0.18]].forEach(([hz, at]) => {
+    const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime + at;
+    o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g).connect(sound.destination); o.start(t); o.stop(t + 0.42);
+  });
+}
+function announce() {
+  const was = seen; seen = new Map(threads.map((t) => [t.phone, t.last_in || '']));
+  if (!was || !alertsOn) return;
+  const fresh = threads.filter((t) => t.last_in && Date.parse(t.last_in) > (Date.parse(was.get(t.phone)) || 0) && !(t.phone === cur && !document.hidden && document.hasFocus()));
+  if (!fresh.length) return;
+  ding(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (!document.hidden && document.hasFocus()) return toast(fresh.length === 1 ? `New message from ${fresh[0].name || local(fresh[0].phone)}` : `New messages from ${fresh.length} customers`);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  for (const t of fresh.slice(0, 3)) {
+    try {                                                // the message itself is not shown, because others may see the screen
+      const n = new Notification(t.name || local(t.phone), { body: 'New WhatsApp message', tag: 'wa-' + t.phone, renotify: true, icon: 'favicon.svg' });
+      n.onclick = () => { window.focus(); n.close(); if (ready) openChat(t.phone); };
+    } catch { /* Android Chrome does not allow this from a page; the sound still plays */ }
+  }
+}
+$('alerts').addEventListener('click', async () => {
+  if (alertsOn && sound && sound.state === 'running') { alertsOn = false; try { localStorage.removeItem('wa-alerts'); } catch { /* ignore */ } drawAlerts(); return toast('Alerts are off on this device.'); }
+  alertsOn = true; try { localStorage.setItem('wa-alerts', '1'); } catch { /* ignore */ }
+  await startSound(); ding();
+  let p = 'Notification' in window ? Notification.permission : 'none';
+  if (p === 'default') p = await Notification.requestPermission();
+  toast(p === 'granted' ? 'Alerts are on. Keep this page open to get them.' : 'Sound is on. Pop-ups are blocked in this browser, so keep this page open and the volume up.');
+});
+document.addEventListener('pointerdown', (e) => { if (alertsOn && ready && e.target !== $('alerts') && (!sound || sound.state !== 'running')) startSound(); });
 
 // ------------------------------------------------------------ actions
 function grow() { const t = $('txt'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 160) + 'px'; }
@@ -341,8 +431,9 @@ $('ai').addEventListener('click', async () => {
   $('txt').focus();
 });
 $('undo').addEventListener('click', () => { $('txt').value = undoText; grow(); aiReset(); $('txt').focus(); });
+$('msgs').addEventListener('click', (e) => { const b = e.target.closest('[data-file]'); if (b && !b.disabled) openFile(b); });
 $('list').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) openChat(b.dataset.p); });
-$('back').addEventListener('click', () => { if (cur) drafts[cur] = $('txt').value; $('app').classList.remove('open'); cur = null; drawList(); ['top', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; });
+$('back').addEventListener('click', () => { dropFiles(); if (cur) drafts[cur] = $('txt').value; $('app').classList.remove('open'); cur = null; drawList(); ['top', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; });
 $('q').addEventListener('input', drawList);
 document.querySelector('.filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawList(); });
 boot();
