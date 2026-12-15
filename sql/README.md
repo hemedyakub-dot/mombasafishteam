@@ -38,3 +38,5 @@ drop table public.mfm_shop_trace_links;
 Migration `whatsapp_number_in_messages`, applied 15 Dec 2026: eight customer-facing functions now say WhatsApp 0113 286 336 instead of 0787 668 888. Only the number changed. Phone calls stay on 0787 668 888.
 
 `2026-12-15_whatsapp_stages.sql`, applied 15 Dec 2026. `wa.config` has three switches, each `off`, `test` or `live`: `reply_mode` (staff replies), `auto_reply_mode` (the "we have received your message" reply and the STOP reply) and `mode` (order messages). Dispatch stages queue Packed, Ready to collect, On the way and Arrived. An order message is never sent while `mode` is off or its template column is empty; fill a template column only after Meta approves that template.
+
+`2026-12-15_whatsapp_auto_reply_at_once.sql`, applied 15 Dec 2026: automatic replies go out as soon as a message arrives, not on the next minute.
