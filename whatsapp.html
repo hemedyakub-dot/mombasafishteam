@@ -46,6 +46,11 @@ input::placeholder,textarea::placeholder{color:rgba(242,237,227,.55)}
 .th.new .last{color:var(--sand);font-weight:500}
 .th .n{justify-self:end;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--catch);color:var(--abyss);font-size:13px;font-weight:600;display:grid;place-items:center}
 .th .ord{grid-column:1/-1}
+.th .flag{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--catch)}
+.aibar{display:flex;gap:4px 12px;align-items:center;padding:4px 16px;border-bottom:1px solid var(--faint);font-size:14px;color:var(--dim)}
+.aibar p{flex:1}
+.need{display:flex;gap:4px 12px;align-items:center;padding:6px 16px;background:var(--catch);color:var(--abyss);font-size:14px}
+.need p{flex:1;min-width:0}.need .plain{color:var(--abyss);font-weight:600}
 .chat{display:flex;flex-direction:column;min-height:0;min-width:0}
 .top{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--faint)}
 .top .id{flex:1;min-width:0}
@@ -119,11 +124,13 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
 <p class="notice" id="notice" role="status" hidden></p>
 <main class="app" id="app" hidden>
   <section class="side" aria-label="Conversations">
+    <div class="aibar" id="aiBar" hidden><p id="aiState"></p><button class="plain" id="aiSwitch" type="button"></button></div>
     <div class="find">
       <input id="q" type="search" placeholder="Name, phone or order number" aria-label="Search conversations">
       <div class="filters">
         <button type="button" data-f="all" aria-pressed="true">All</button>
         <button type="button" data-f="new" aria-pressed="false">Unread</button>
+        <button type="button" data-f="need" aria-pressed="false">Needs you</button>
       </div>
     </div>
     <div id="list"></div>
@@ -133,8 +140,10 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
     <div class="top" id="top" hidden>
       <button class="plain" id="back" type="button">Back</button>
       <div class="id"><b id="cName"></b><span id="cPhone"></span></div>
+      <button class="plain" id="aiPause" type="button" hidden></button>
       <a class="plain" id="call">Call</a>
     </div>
+    <div class="need" id="need" hidden><p id="needWhy"></p><button class="plain" id="needDone" type="button">Done</button></div>
     <div class="orders" id="orders" hidden></div>
     <div id="msgs" hidden tabindex="0" aria-label="Messages"></div>
     <div class="say" id="say" hidden>
@@ -166,7 +175,7 @@ function dayName(t) {
 const local = (p) => /^254\d{9}$/.test(p) ? '0' + p.slice(3, 6) + ' ' + p.slice(6, 9) + ' ' + p.slice(9) : '+' + p;
 const KIND = { image: 'Photo', audio: 'Voice note', video: 'Video', document: 'Document', location: 'Location', contacts: 'Contact card', sticker: 'Sticker' };
 const STATUS = { queued: 'Sending', sending: 'Sending', accepted: 'Sent', held: 'Held by WhatsApp, may not arrive', delivered: 'Delivered', read: 'Read', failed: 'Not delivered', unknown: 'Not confirmed. Check before sending again' };
-let threads = [], replyMode = 'off', aiOn = false, cur = null, data = null, filter = 'all', timer = null, sending = null, ready = false;
+let threads = [], replyMode = 'off', aiOn = false, answers = 'off', cur = null, data = null, filter = 'all', timer = null, sending = null, ready = false;
 const drafts = {};
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 6000); }
@@ -229,9 +238,12 @@ async function refresh() {
     if (/sign-in code|Staff only/i.test(error.message)) return boot();
     $('notice').textContent = 'Not updating. Check your connection; this page keeps trying.'; $('notice').hidden = false;
   } else {
-    threads = d.threads || []; replyMode = d.reply_mode; aiOn = d.ai === true;
+    threads = d.threads || []; replyMode = d.reply_mode; aiOn = d.ai === true; answers = d.answers || 'off';
     const n = replyMode === 'off' ? 'Replies from this page are switched off. You can read messages here and answer from 0787 668 888.' : replyMode === 'test' ? 'Test mode: only the test phone can be replied to.' : '';
     $('notice').textContent = n; $('notice').hidden = !n;
+    $('aiBar').hidden = false;
+    $('aiState').textContent = answers === 'live' ? 'AI answers are on' : answers === 'test' ? 'AI answers: test phone only' : 'AI answers are off';
+    $('aiSwitch').textContent = answers === 'live' ? 'Turn off' : 'Turn on';
     drawList(); announce();
     if (cur) await loadChat(cur, false);
   }
@@ -243,15 +255,17 @@ function drawList() {
   const unread = threads.filter((t) => t.unread > 0).length;
   document.title = (unread ? `(${unread}) ` : '') + 'WhatsApp · MombasaFish team';
   document.querySelector('[data-f=new]').textContent = unread ? `Unread ${unread}` : 'Unread';
+  const need = threads.filter((t) => t.flag).length;
+  document.querySelector('[data-f=need]').textContent = need ? `Needs you ${need}` : 'Needs you';
   const q = $('q').value.trim().toLowerCase(), qd = q.replace(/\D/g, '').replace(/^0/, '');
-  const rows = threads.filter((t) => (filter === 'all' || t.unread > 0 || t.phone === cur)
+  const rows = threads.filter((t) => (filter === 'all' || (filter === 'need' ? t.flag : t.unread > 0) || t.phone === cur)
     && (!q || (t.name || '').toLowerCase().includes(q) || (t.order || '').toLowerCase().includes(q) || (qd.length >= 3 && t.phone.includes(qd))));
   const at = $('list').scrollTop;
   $('list').innerHTML = rows.map((t) => `<button class="th${t.unread ? ' new' : ''}" type="button" data-p="${esc(t.phone)}" aria-current="${t.phone === cur}">
     <b>${esc(t.name || local(t.phone))}</b><time>${dayKey(t.last_at) === dayKey(Date.now()) ? clock(t.last_at) : dayName(t.last_at)}</time>
-    <span class="last">${t.last_dir === 'out' ? 'You: ' : ''}${esc((t.last_text || '').replace(/^\[(\w+)\]$/, (_, k) => KIND[k] || 'Message'))}</span>${t.unread ? `<span class="n" aria-label="${t.unread} unread">${t.unread}</span>` : '<span></span>'}
-    ${t.order ? `<span class="ord">${esc(t.order)}, ${esc(t.order_status)}</span>` : ''}</button>`).join('')
-    || `<p class="empty">${threads.length ? (q ? 'No conversation matches that search.' : 'Nothing unread.') : 'No messages yet. When a customer writes to 0113 286 336, it appears here.'}</p>`;
+    <span class="last">${t.last_dir === 'out' ? 'You: ' : t.last_dir === 'ai' ? 'AI: ' : ''}${esc((t.last_text || '').replace(/^\[(\w+)\]$/, (_, k) => KIND[k] || 'Message'))}</span>${t.unread ? `<span class="n" aria-label="${t.unread} unread">${t.unread}</span>` : '<span></span>'}
+    ${t.order ? `<span class="ord">${esc(t.order)}, ${esc(t.order_status)}</span>` : ''}${t.flag ? `<span class="flag">Needs you: ${esc(t.flag)}</span>` : ''}</button>`).join('')
+    || `<p class="empty">${threads.length ? (q ? 'No conversation matches that search.' : filter === 'need' ? 'Nothing needs you now.' : 'Nothing unread.') : 'No messages yet. When a customer writes to 0113 286 336, it appears here.'}</p>`;
   $('list').scrollTop = at;
 }
 
@@ -283,6 +297,8 @@ function drawHead() {
   $('cName').textContent = t.name || local(cur);
   $('cPhone').textContent = (t.name ? local(cur) : '') + (t.stopped ? ' · Asked to stop automatic messages' : '');
   $('call').href = 'tel:+' + cur;
+  $('need').hidden = !t.flag; $('needWhy').textContent = t.flag ? 'Needs you: ' + t.flag : '';
+  $('aiPause').hidden = answers !== 'live' || !!t.stopped; $('aiPause').textContent = t.paused ? 'Resume AI' : 'Pause AI';
   const o = (data && data.orders) || [];
   $('orders').hidden = !o.length;
   $('orders').innerHTML = o.map((x) => `<span><b>${esc(x.order_number)}</b> ${esc(x.status)}. ${esc(x.items)}${x.destination ? ', to ' + esc(x.destination) : ''}</span>`).join('');
@@ -334,10 +350,24 @@ function drawMsgs() {
       return `${head}<div class="m in">${body}<small>${clock(m.at)}</small></div>`;
     }
     const auto = m.kind !== 'staff_reply', bad = ['failed', 'held', 'unknown'].includes(m.status);
-    return `${head}<div class="m out${auto ? ' auto' : ''}">${esc(m.txt)}<small class="${bad ? 'bad' : ''}">${clock(m.at)} · ${auto ? 'Automatic' : esc(m.who || 'Staff')} · ${STATUS[m.status] || esc(m.status)}</small></div>`;
+    return `${head}<div class="m out${auto ? ' auto' : ''}">${esc(m.txt)}<small class="${bad ? 'bad' : ''}">${clock(m.at)} · ${m.kind === 'ai_reply' ? 'AI' : auto ? 'Automatic' : esc(m.who || 'Staff')} · ${STATUS[m.status] || esc(m.status)}</small></div>`;
   }).join('') || '<p class="empty">No messages.</p>';
   placeFiles(); playing.forEach((v) => v.play().catch(() => {}));      // a redraw must not stop a voice note
 }
+async function aiCall(b, fn, args, ok) {
+  b.disabled = true; const { error } = await sb.rpc(fn, args); b.disabled = false;
+  toast(error ? 'That did not work. Check your connection and try again.' : ok); if (!error) await refresh();
+}
+$('aiSwitch').addEventListener('click', (e) => {
+  const on = answers !== 'live';
+  if (!confirm(on ? 'Turn on AI answers for all customers?' : 'Turn off AI answers for all customers? Your team will need to reply to everyone.')) return;
+  aiCall(e.target, 'mfm_wa_ai_switch', { p_on: on }, on ? 'AI answers are on.' : 'AI answers are off.');
+});
+$('aiPause').addEventListener('click', (e) => {
+  const p = !(threads.find((x) => x.phone === cur) || {}).paused;
+  aiCall(e.target, 'mfm_wa_ai_pause', { p_phone: cur, p_on: p }, p ? 'The AI will not answer this customer.' : 'The AI will answer this customer again.');
+});
+$('needDone').addEventListener('click', (e) => aiCall(e.target, 'mfm_wa_flag_done', { p_phone: cur }, 'Marked as done.'));
 function drawSay() {
   const t = threads.find((x) => x.phone === cur), left = t && t.last_in ? Date.parse(t.last_in) + DAY - Date.now() : 0;
   const open = replyMode !== 'off' && left > 0;
@@ -433,7 +463,7 @@ $('ai').addEventListener('click', async () => {
 $('undo').addEventListener('click', () => { $('txt').value = undoText; grow(); aiReset(); $('txt').focus(); });
 $('msgs').addEventListener('click', (e) => { const b = e.target.closest('[data-file]'); if (b && !b.disabled) openFile(b); });
 $('list').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) openChat(b.dataset.p); });
-$('back').addEventListener('click', () => { dropFiles(); if (cur) drafts[cur] = $('txt').value; $('app').classList.remove('open'); cur = null; drawList(); ['top', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; });
+$('back').addEventListener('click', () => { dropFiles(); if (cur) drafts[cur] = $('txt').value; $('app').classList.remove('open'); cur = null; drawList(); ['top', 'need', 'orders', 'msgs', 'say'].forEach((v) => $(v).hidden = true); $('none').hidden = false; });
 $('q').addEventListener('input', drawList);
 document.querySelector('.filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawList(); });
 boot();
