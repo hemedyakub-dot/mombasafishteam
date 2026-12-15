@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <title>WhatsApp · MombasaFish team</title>
 <link rel="icon" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="whatsapp.webmanifest">
+<meta name="theme-color" content="#032A2E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -178,7 +181,7 @@ const STATUS = { queued: 'Sending', sending: 'Sending', accepted: 'Sent', held: 
 let threads = [], replyMode = 'off', aiOn = false, answers = 'off', cur = null, data = null, filter = 'all', timer = null, sending = null, ready = false;
 const drafts = {};
 
-function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 6000); }
+function toast(t, ms = 6000) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, ms); }
 
 // ------------------------------------------------------------ sign in (same as the other staff pages)
 async function sendCode() {
@@ -206,6 +209,8 @@ async function boot() {
   if (!staff) { toast('This account is not registered as staff. Ask Hemed to add you.'); await sb.auth.signOut(); return; }
   $('app').hidden = false; ready = true; drawAlerts();
   await refresh();
+  if (alertsOn && canPush && Notification.permission === 'granted') pushOn();
+  fromAlert(location.hash.slice(1));
 }
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('in').disabled = true;
@@ -225,7 +230,7 @@ $('codeForm').addEventListener('submit', async (e) => {
   boot();
 });
 $('codeResend').addEventListener('click', sendCode);
-$('out').addEventListener('click', () => sb.auth.signOut());
+$('out').addEventListener('click', async () => { await pushOff(); sb.auth.signOut(); });
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') setTimeout(boot, 0); });
 
 // ------------------------------------------------------------ data
@@ -414,13 +419,40 @@ function announce() {
     } catch { /* Android Chrome does not allow this from a page; the sound still plays */ }
   }
 }
+// Notifications that arrive with the page closed. This device's address is kept in the database until alerts are turned off or staff sign out.
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function pushOn() {
+  try {
+    const { data: key, error } = await sb.rpc('mfm_wa_push_key'); if (error || !key) return false;
+    await navigator.serviceWorker.register('whatsapp-sw.js', { scope: 'whatsapp' });
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const { error: e } = await sb.rpc('mfm_wa_push_on', { p_sub: sub.toJSON() });
+    return !e;
+  } catch { return false; }
+}
+async function pushOff() {
+  try {
+    const sub = await (await navigator.serviceWorker.getRegistration('whatsapp.html'))?.pushManager.getSubscription(); if (!sub) return;
+    await sb.rpc('mfm_wa_push_off', { p_endpoint: sub.endpoint }); await sub.unsubscribe();
+  } catch { /* this browser has none */ }
+}
+function fromAlert(p) {
+  if (!ready || !/^\d{9,15}$/.test(p || '')) return;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (p !== cur) openChat(p);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => fromAlert(e.data && e.data.chat));
 $('alerts').addEventListener('click', async () => {
-  if (alertsOn && sound && sound.state === 'running') { alertsOn = false; try { localStorage.removeItem('wa-alerts'); } catch { /* ignore */ } drawAlerts(); return toast('Alerts are off on this device.'); }
+  if (alertsOn && sound && sound.state === 'running') { alertsOn = false; try { localStorage.removeItem('wa-alerts'); } catch { /* ignore */ } drawAlerts(); pushOff(); return toast('Alerts are off on this device.'); }
   alertsOn = true; try { localStorage.setItem('wa-alerts', '1'); } catch { /* ignore */ }
   await startSound(); ding();
   let p = 'Notification' in window ? Notification.permission : 'none';
   if (p === 'default') p = await Notification.requestPermission();
-  toast(p === 'granted' ? 'Alerts are on. Keep this page open to get them.' : 'Sound is on. Pop-ups are blocked in this browser, so keep this page open and the volume up.');
+  if (p === 'granted' && canPush && await pushOn()) return toast('Alerts are on. This device will tell you when a chat needs you, even with this page closed.');
+  if (isApple && !canPush) return toast('On iPhone: tap Share, then Add to Home Screen. Open it from there and turn on alerts again.', 15000);
+  toast(p === 'granted' ? 'Alerts are on, but only while this page is open.' : 'Sound is on. Notifications are blocked in this browser. Allow them for this site in its settings, then turn on alerts again.', 10000);
 });
 document.addEventListener('pointerdown', (e) => { if (alertsOn && ready && e.target !== $('alerts') && (!sound || sound.state !== 'running')) startSound(); });
 

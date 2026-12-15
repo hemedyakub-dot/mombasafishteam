@@ -1,0 +1,2 @@
+{"name":"MombasaFish WhatsApp","short_name":"Fish inbox","start_url":"whatsapp.html","scope":"./","display":"standalone","background_color":"#032A2E","theme_color":"#032A2E",
+"icons":[{"src":"apple-touch-icon.png","sizes":"180x180","type":"image/png"},{"src":"favicon.svg","sizes":"any","type":"image/svg+xml"}]}
