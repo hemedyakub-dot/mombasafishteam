@@ -34,3 +34,5 @@ drop table public.mfm_shop_trace_links;
 `2026-12-15_whatsapp_suggest.sql`, applied 15 Dec 2026, and the Edge Function `supabase/functions/whatsapp-suggest`: "Suggest a reply", written by Claude. It drafts only, staff send. Switch: `ai_enabled` in `wa.config`; daily limit: `ai_daily_limit`. The key is the Edge Function secret `ANTHROPIC_API_KEY`.
 
 `2026-12-15_whatsapp_media.sql`, applied 15 Dec 2026, and the Edge Function `supabase/functions/whatsapp-media`: staff can open photos, voice notes, videos and documents in the inbox. Only Meta's reference is kept; the file itself is fetched when staff press the button, so old files stop opening once Meta deletes them.
+
+Migration `whatsapp_number_in_messages`, applied 15 Dec 2026: eight customer-facing functions now say WhatsApp 0113 286 336 instead of 0787 668 888. Only the number changed. Phone calls stay on 0787 668 888.

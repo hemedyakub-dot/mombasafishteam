@@ -501,7 +501,7 @@ h1{font-family:var(--display);font-size:clamp(20px,5vw,26px);letter-spacing:-.01
 
     <footer class="foot">
       Kuna shida? Message us on WhatsApp with your order number —
-      <a href="https://wa.me/254787668888" id="waLink">chat with us</a>.
+      <a href="https://wa.me/254113286336" id="waLink">chat with us</a>.
     </footer>
   </main>
 </div>
@@ -782,7 +782,7 @@ async function track(){
       loyal.classList.remove('hidden');
     }
   }catch(e){ /* loyalty is a bonus; never block the tracker on it */ }
-  $('waLink').href = 'https://wa.me/254787668888?text=' +
+  $('waLink').href = 'https://wa.me/254113286336?text=' +
     encodeURIComponent(`Hi Mombasafish, I need help with order ${hit.order_number}.`);
 }
 
@@ -838,7 +838,7 @@ function renderRefund(r, hit){
       clearInterval(window.__rfT); window.__rfT = null;
       box.className = 'rf over';
       box.querySelector('strong').textContent = 'Tumechelewa — samahani · We are late, sorry';
-      box.querySelector('.rf-sub').innerHTML = 'The 2 weeks have passed. Please <a href="https://wa.me/254787668888?text=' +
+      box.querySelector('.rf-sub').innerHTML = 'The 2 weeks have passed. Please <a href="https://wa.me/254113286336?text=' +
         encodeURIComponent('Hello Mombasafish, my refund for order ' + hit.order_number + ' is past 2 weeks.') + '">message us on WhatsApp</a> and we will sort it out today.';
       nums.forEach(n => { n.textContent = '00'; }); bar.style.width = '100%';
       return;

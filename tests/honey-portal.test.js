@@ -47,7 +47,7 @@ function serverPrice(lines) {
     if (u.pathname.endsWith('/mfm_honey_catalogue')) return catMode === 'ok' ? json(r, CAT) : r.abort();
     if (u.pathname.endsWith('/mfm_honey_place_order')) {
       if (mode === 'offline') return r.abort();
-      if (mode === 'limit') return json(r, { message: 'That is several orders in a short time. Message us on WhatsApp 0787 668 888 and we will take it from there.' }, 400);
+      if (mode === 'limit') return json(r, { message: 'That is several orders in a short time. Message us on WhatsApp 0113 286 336 and we will take it from there.' }, 400);
       await new Promise((res) => setTimeout(res, 300));
       const p = body.p, q = serverPrice(p.lines);
       if (!seen[p.client_id]) seen[p.client_id] = 'MSA-NOV ' + (++seq);
@@ -195,7 +195,7 @@ function serverPrice(lines) {
      && (await txt('#doneRef')) === 'MSA-NOV 231' && dn.includes('KES 7,400') && dn.includes('extracted honey retail') && dn.includes('honeycomb retail'),
     'H15 confirmation: thank-you message, reference and amount (2 + 1 kg honey 5,200 + 1 kg comb 2,200 = 7,400)', dn);
   const wa = await page.getAttribute('#doneWa', 'href');
-  ok(wa.startsWith('https://wa.me/254787668888') && decodeURIComponent(wa).includes('MSA-NOV 231'), 'H16 WhatsApp help link carries the order reference');
+  ok(wa.startsWith('https://wa.me/254113286336') && decodeURIComponent(wa).includes('MSA-NOV 231'), 'H16 WhatsApp help link carries the order reference');
   ok((await page.getAttribute('#doneTrack', 'href')).includes('order=MSA-NOV%20231'), 'H16b tracking link opens this order');
   ok(!(await page.$eval('#sticky', (e) => e.classList.contains('show'))) && (await page.getAttribute('#sticky', 'aria-hidden')) === 'true', 'H17 the total bar goes away after ordering');
   await page.screenshot({ path: '/tmp/honey_done.png' });
