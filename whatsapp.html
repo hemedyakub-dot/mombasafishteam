@@ -154,7 +154,7 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
         <div class="tools" id="tools" hidden><button class="ghost" id="ai" type="button">Suggest a reply</button><p id="aiNote" role="status"></p><button class="plain" id="undo" type="button" hidden>Undo</button></div>
         <div class="row"><textarea id="txt" rows="1" maxlength="2000" placeholder="Write a reply" aria-label="Write a reply"></textarea><button class="btn" id="send" type="submit">Send</button></div>
       </form>
-      <div class="closed" id="closed" hidden><p id="closedWhy"></p><a class="btn" id="via" target="_blank" rel="noopener">Message from 0787</a></div>
+      <div class="closed" id="closed" hidden><p id="closedWhy"></p><button class="btn" type="button" id="reopen" hidden>Reopen chat</button><a class="btn" id="via" target="_blank" rel="noopener">Message from 0787</a></div>
       <p class="hint" id="hint"></p>
     </div>
   </section>
@@ -178,7 +178,7 @@ function dayName(t) {
 const local = (p) => /^254\d{9}$/.test(p) ? '0' + p.slice(3, 6) + ' ' + p.slice(6, 9) + ' ' + p.slice(9) : '+' + p;
 const KIND = { image: 'Photo', audio: 'Voice note', video: 'Video', document: 'Document', location: 'Location', contacts: 'Contact card', sticker: 'Sticker' };
 const STATUS = { queued: 'Sending', sending: 'Sending', accepted: 'Sent', held: 'Held by WhatsApp, may not arrive', delivered: 'Delivered', read: 'Read', failed: 'Not delivered', unknown: 'Not confirmed. Check before sending again' };
-let threads = [], replyMode = 'off', aiOn = false, answers = 'off', cur = null, data = null, filter = 'all', timer = null, sending = null, ready = false;
+let threads = [], replyMode = 'off', aiOn = false, answers = 'off', canReopen = false, cur = null, data = null, filter = 'all', timer = null, sending = null, ready = false;
 const drafts = {};
 
 function toast(t, ms = 6000) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, ms); }
@@ -243,7 +243,7 @@ async function refresh() {
     if (/sign-in code|Staff only/i.test(error.message)) return boot();
     $('notice').textContent = 'Not updating. Check your connection; this page keeps trying.'; $('notice').hidden = false;
   } else {
-    threads = d.threads || []; replyMode = d.reply_mode; aiOn = d.ai === true; answers = d.answers || 'off';
+    threads = d.threads || []; replyMode = d.reply_mode; aiOn = d.ai === true; answers = d.answers || 'off'; canReopen = d.reopen === true;
     const n = replyMode === 'off' ? 'Replies from this page are switched off. You can read messages here and answer from 0787 668 888.' : replyMode === 'test' ? 'Test mode: only the test phone can be replied to.' : '';
     $('notice').textContent = n; $('notice').hidden = !n;
     $('aiBar').hidden = false;
@@ -354,7 +354,7 @@ function drawMsgs() {
       const body = KIND[m.kind] ? fileBody(m) : m.txt ? esc(m.txt) : '<em>Message text was not saved</em>';
       return `${head}<div class="m in">${body}<small>${clock(m.at)}</small></div>`;
     }
-    const auto = m.kind !== 'staff_reply', bad = ['failed', 'held', 'unknown'].includes(m.status);
+    const auto = !['staff_reply', 'reopen_chat'].includes(m.kind), bad = ['failed', 'held', 'unknown'].includes(m.status);
     return `${head}<div class="m out${auto ? ' auto' : ''}">${esc(m.txt)}<small class="${bad ? 'bad' : ''}">${clock(m.at)} · ${m.kind === 'ai_reply' ? 'AI' : auto ? 'Automatic' : esc(m.who || 'Staff')} · ${STATUS[m.status] || esc(m.status)}</small></div>`;
   }).join('') || '<p class="empty">No messages.</p>';
   placeFiles(); playing.forEach((v) => v.play().catch(() => {}));      // a redraw must not stop a voice note
@@ -377,7 +377,12 @@ function drawSay() {
   const t = threads.find((x) => x.phone === cur), left = t && t.last_in ? Date.parse(t.last_in) + DAY - Date.now() : 0;
   const open = replyMode !== 'off' && left > 0;
   $('form').hidden = !open; $('closed').hidden = open; $('tools').hidden = !aiOn;
-  $('closedWhy').textContent = replyMode === 'off' ? 'Replies from this page are switched off.' : 'It has been more than 24 hours since their last message, so WhatsApp does not allow a reply from here.';
+  const asked = t && t.asked, ask = !open && replyMode !== 'off' && t && !t.stopped && !asked;
+  $('reopen').hidden = !ask; $('reopen').disabled = !canReopen || reopening;
+  $('closedWhy').textContent = replyMode === 'off' ? 'Replies from this page are switched off.'
+    : t && t.stopped ? 'This customer replied STOP, so we cannot message them from 0113.'
+    : asked ? `We asked this customer to write back (${dayName(asked)}, ${clock(asked)}). You can write here as soon as they reply.`
+    : 'It has been more than 24 hours since their last message, so WhatsApp does not allow a normal reply from here.' + (canReopen ? ' Reopen chat asks them to write back.' : ' Reopen chat will work once Meta approves the message.');
   $('via').href = 'https://wa.me/' + cur;
   const h = Math.floor(left / 36e5);
   $('hint').textContent = !open ? 'Opens WhatsApp on this device. Make sure it is signed in to 0787 668 888.' : h >= 1 ? `Sends from 0113 286 336. You can reply here for another ${h} hour${h === 1 ? '' : 's'}.` : 'Sends from 0113 286 336. Less than an hour left to reply here.';
@@ -472,6 +477,18 @@ $('form').addEventListener('submit', async (e) => {
   $('toast').hidden = true;
   if (cur === p) { if ($('txt').value.trim() === text) { $('txt').value = ''; grow(); aiReset(); } } else if ((drafts[p] || '').trim() === text) delete drafts[p];
   await refresh(); if (cur === p) $('msgs').scrollTop = $('msgs').scrollHeight;
+});
+// After 24 hours: one approved message that asks the customer to write back. Once per customer until they answer.
+let reopening = false, reopenTry = null;
+$('reopen').addEventListener('click', async () => {
+  const p = cur, t = threads.find((x) => x.phone === p); if (!t || reopening) return;
+  if (!confirm(`Send this from 0113 286 336 to ${t.name || 'this customer'}?\n\n"Hello, this is MombasaFish. We are following up on the message you sent us on WhatsApp. Please reply here and our team will continue helping you."\n\nMeta may charge for it. You can write normally once they reply.`)) return;
+  if (!reopenTry || reopenTry.p !== p) reopenTry = { p, id: crypto.randomUUID() };   // a retry keeps its id, so it cannot send twice
+  reopening = true; drawSay();
+  const { error } = await sb.rpc('mfm_wa_reopen', { p_phone: p, p_client_id: reopenTry.id });
+  reopening = false; if (cur) drawSay();
+  if (error) return toast(/fetch|network/i.test(error.message) ? 'Not confirmed. Check your connection and press Reopen chat again; it will not send twice.' : error.message);
+  reopenTry = null; toast('Sent. The chat opens when they reply.'); await refresh(); if (cur === p) $('msgs').scrollTop = $('msgs').scrollHeight;
 });
 // A suggestion only fills the reply box. Staff read it, change it and press Send themselves.
 let undoText = '', asking = 0;
