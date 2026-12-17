@@ -318,6 +318,23 @@ input:focus{outline:none;border-color:var(--foam)}
 .z-msa{--zc:#7FD4C1}.z-coast{--zc:#62B6F0}.z-nbi{--zc:#FFB84D}.z-nbiA{--zc:#D9B36C}.z-far{--zc:#FF6B5A}.z-other{--zc:#9AA5B1}
 .zone-h{position:sticky;top:0;z-index:4;background:var(--abyss);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:22px 0 10px;padding:10px 0 8px;border-bottom:1px solid var(--faint);font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--sand)}
 .zone-h:first-child{margin-top:4px}
+.tally{margin:6px 0 18px;border:1px solid var(--faint);border-left:3px solid var(--foam);border-radius:4px;background:rgba(127,212,193,.05)}
+.tally summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--sand)}
+.tally summary::-webkit-details-marker{display:none}
+.tally summary::after{content:'▾';margin-left:auto;color:var(--dim)}
+.tally:not([open]) summary::after{content:'▸'}
+.tally .tl-sum{font-family:var(--body);font-size:13px;letter-spacing:0;text-transform:none;color:var(--dim)}
+.tally .tl-sum b{color:var(--foam)} .tally .tl-sum em{font-style:normal;color:var(--catch)}
+.tl-wrap{overflow-x:auto;padding:0 14px}
+.tally table{width:100%;border-collapse:collapse;font-size:14px}
+.tally th{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--faint)}
+.tally td{padding:8px 8px 8px 0;border-bottom:1px solid rgba(242,237,227,.08);color:var(--sand);vertical-align:top}
+.tally .tl-n{text-align:right;font-family:var(--mono);white-space:nowrap}
+.tally td.tl-sea{color:var(--catch)}
+.tally .tl-o{display:block;font-size:11.5px;color:var(--dim)}
+.tally tfoot td{border-bottom:0;border-top:1px solid var(--faint);font-weight:600}
+.tl-pc,.tl-odd{padding:10px 14px;font-size:13px;color:var(--dim)} .tl-pc b{color:var(--sand)}
+.tl-odd{font-size:12px;color:var(--catch)}
 .zone-h::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--zc)}
 .zone-h .zn{color:var(--dim)}
 .zone-h .zc{flex-basis:100%;font-family:var(--body);font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--dim)}
@@ -1306,7 +1323,8 @@ function renderGrouped(rows){
         `<button type="button" class="zchip z-${z.id} ${zoneFilter === z.id ? 'on' : ''}" data-zone="${z.id}" aria-pressed="${zoneFilter === z.id}">${z.chip} <b>${by[z.id].length}</b></button>`).join('')
     : '';
   if(!rows.length){ $('list').innerHTML = '<div class="empty">Nothing here right now.</div>'; return; }
-  let html = '';
+  let html = (filter === 'todo' || filter === 'unpaid')
+    ? fishTally(rows.filter(o => zoneFilter === 'all' || zoneOf(o) === zoneFilter)) : '';
   ZONES.filter(z => zoneFilter === 'all' || zoneFilter === z.id).forEach(z => {
     let list = by[z.id];
     if(!list.length) return;
@@ -1324,6 +1342,53 @@ function renderGrouped(rows){
   }
   $('list').innerHTML = html;
 }
+/* ---------- Fish needed: kilos of each fish across the orders in this tab, so nobody adds them up by hand ----------
+   Item names read "Red Snapper — 3.5 kg — KES 2,450". Kilos are summed per fish; pieces (cooler boxes, jars, sacks) are counted. */
+let tallyOpen = (() => { try { return localStorage.getItem('mf_tally') !== '0'; } catch(_) { return true; } })();
+function itemAmount(name){
+  const parts = String(name || '').split(' — ');   // the amount is its own part; a name may contain a dash too
+  let i = parts.length - 1, m = null;
+  for(; i > 0; i--){ m = parts[i].match(/^\s*([\d.,]+)\s*(kg|g|pc|pcs)\s*$/i); if(m) break; }
+  if(!m) return null;
+  let n = Number(m[1].replace(/,/g, '')), u = m[2].toLowerCase();
+  if(!isFinite(n) || n <= 0) return null;
+  if(u === 'g'){ n = n / 1000; u = 'kg'; }
+  return { fish: parts.slice(0, i).join(' — ').trim(), n, unit: u === 'kg' ? 'kg' : 'pc' };
+}
+const kgTxt = n => (Math.round(n * 100) / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+function fishTally(list){
+  const kg = {}, pc = {}, odd = [];
+  list.forEach(o => (itemsByOrder[o.order_number] || []).forEach(it => {
+    const a = itemAmount(it.item_name);
+    if(!a){ odd.push(it.item_name); return; }
+    const t = a.unit === 'kg' ? kg : pc;
+    const r = t[a.fish] || (t[a.fish] = { total: 0, sea: 0, clean: 0, packed: 0, orders: new Set() });
+    r.total += a.n; r.orders.add(o.order_number);
+    if(it.state === 2) r.packed += a.n; else if(it.state === 1) r.clean += a.n; else r.sea += a.n;
+  }));
+  const fish = Object.entries(kg).sort((a, b) => b[1].total - a[1].total);
+  const pieces = Object.entries(pc).sort((a, b) => a[0].localeCompare(b[0]));
+  if(!fish.length && !pieces.length) return '';
+  const all = fish.reduce((s, [, r]) => s + r.total, 0), atSea = fish.reduce((s, [, r]) => s + r.sea, 0);
+  const z = ZONES.find(x => x.id === zoneFilter);
+  const row = ([f, r]) => `<tr><td>${esc(f)}<span class="tl-o">${r.orders.size} order${r.orders.size === 1 ? '' : 's'}</span></td>
+    <td class="tl-n"><b>${kgTxt(r.total)}</b></td><td class="tl-n${r.sea ? ' tl-sea' : ''}">${r.sea ? kgTxt(r.sea) : '–'}</td>
+    <td class="tl-n">${r.clean ? kgTxt(r.clean) : '–'}</td><td class="tl-n">${r.packed ? kgTxt(r.packed) : '–'}</td></tr>`;
+  return `<details class="tally" id="fishTally"${tallyOpen ? ' open' : ''}>
+    <summary><span>🐟 Fish needed${z && zoneFilter !== 'all' ? ' · ' + esc(z.name) : ''}</span>
+      <span class="tl-sum"><b>${kgTxt(all)} kg</b> · ${fish.length} kind${fish.length === 1 ? '' : 's'} · ${list.length} order${list.length === 1 ? '' : 's'}${atSea ? ` · <em>${kgTxt(atSea)} kg still at sea</em>` : ''}</span></summary>
+    ${fish.length ? `<div class="tl-wrap"><table><thead><tr><th>Fish</th><th class="tl-n">Total kg</th><th class="tl-n">At sea</th><th class="tl-n">To clean</th><th class="tl-n">Packed</th></tr></thead>
+      <tbody>${fish.map(row).join('')}</tbody>
+      <tfoot><tr><td>All fish</td><td class="tl-n"><b>${kgTxt(all)}</b></td><td class="tl-n">${kgTxt(atSea)}</td>
+        <td class="tl-n">${kgTxt(fish.reduce((s, [, r]) => s + r.clean, 0))}</td><td class="tl-n">${kgTxt(fish.reduce((s, [, r]) => s + r.packed, 0))}</td></tr></tfoot></table></div>` : ''}
+    ${pieces.length ? `<div class="tl-pc"><b>Pieces</b> ${pieces.map(([f, r]) => `${esc(f)} <b>× ${kgTxt(r.total)}</b>`).join(' · ')}</div>` : ''}
+    ${odd.length ? `<div class="tl-odd">${odd.length} item${odd.length === 1 ? '' : 's'} without a weight, not counted: ${odd.slice(0, 4).map(esc).join(' · ')}${odd.length > 4 ? ' …' : ''}</div>` : ''}
+  </details>`;
+}
+document.addEventListener('toggle', e => {
+  if(e.target && e.target.id === 'fishTally'){ tallyOpen = e.target.open; try { localStorage.setItem('mf_tally', tallyOpen ? '1' : '0'); } catch(_) {} }
+}, true);
+
 function setZone(id){
   zoneFilter = id;
   try { localStorage.setItem('mf_zone', id); } catch(_) {}
