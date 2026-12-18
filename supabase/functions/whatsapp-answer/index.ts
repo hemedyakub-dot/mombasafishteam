@@ -56,7 +56,9 @@ BUYING
   and delivery place or collection. Then say the team will confirm the order and the total before they pay. From their first
   message that asks to buy, set needs_staff and put the order so far in "note". Never say an order is placed or confirmed.
 - Payment, only when asked: after the team confirms the total, M-Pesa Buy Goods Till ${TILL} (the name shows as Hemed Yakub
-  Hanzuan). Never give any other payment detail. Never say or thank for a payment received, unless the order status says so.
+  Hanzuan). Never give any other payment detail. Never say or thank for a payment received, unless the order status or TEAM NOTES say so.
+- TEAM NOTES come from the shop team and are true and current: use them (payment received, amount still to pay, packing,
+  delivery cost, delays). If a note and the order status disagree, the newer note wins. Never quote a note word for word.
 
 LEAVE THESE TO THE TEAM: set needs_staff to true, and reply kindly that the team will look at it, promising nothing
 - complaints, refunds, replacements, discounts, credit, special prices, wholesale quotes, changes or cancellations, payment
@@ -97,7 +99,8 @@ const SCHEMA = {
 type Msg = { dir: string; kind: string; txt: string | null };
 type Order = { order_number: string; status: string; items: string; destination?: string; delivery_type?: string; eta?: string; courier?: string; tracking_code?: string; ordered?: string; since?: string; refund_due?: string };
 type Honey = { name: string; sw?: string; retail: number; wholesale: number; from_kg: number; min_kg: number };
-export type Ctx = { name: string | null; first?: boolean; messages: Msg[]; orders: Order[]; rates: { county: string; courier: string; kes: number }[]; honey: Honey[] };
+export type Note = { at: string; by: string | null; note: string };
+export type Ctx = { staff_notes?: Note[]; name: string | null; first?: boolean; messages: Msg[]; orders: Order[]; rates: { county: string; courier: string; kes: number }[]; honey: Honey[] };
 type Draft = { reply: string; lang: string; needs_staff: boolean; note: string };
 type Chunk = { u: string; t: string; k: string; h: string; x: string };
 type Doc = Chunk & { tf: Map<string, number>; len: number };
@@ -190,6 +193,8 @@ HONEY\n${c.honey.map((h) => `${h.name}${h.sw ? ` (${h.sw})` : ""}: KES ${h.retai
 
 THIS CUSTOMER'S ORDERS (found by their phone number)\n${orders || "None found."}
 
+TEAM NOTES (from the shop team, oldest first)\n${(c.staff_notes ?? []).map((n) => `${n.at}: ${hide(n.note)}`).join("\n") || "None."}
+
 MATERIAL FROM OUR PAGES\n${found.map((d) => `${d.u} | ${d.t} | ${d.h}: ${d.x}`).join("\n") || "Nothing matched."}
 
 FIRST NAME: ${c.name || "unknown"}
@@ -204,7 +209,8 @@ const num = (s: string) => Number(s.replace(/,/g, ""));
 export function wrong(d: Draft, c: Ctx, shop: string): string {
   const t = d.reply, bare = t.replace(/https?:\/\/\S+/g, " ");
   const known = [...shop.matchAll(/KES\s*([\d,]+)/g)].map((m) => num(m[1])).concat(c.rates.map((r) => r.kes), c.honey.flatMap((h) => [Number(h.retail), Number(h.wholesale)]));
-  const theirs = new Set(c.messages.filter((m) => m.dir === "in").flatMap((m) => (m.txt ?? "").match(/\d[\d,]*/g) ?? []).map(num));
+  const team = (c.staff_notes ?? []).map((n) => n.note).join("\n");
+  const theirs = new Set(c.messages.filter((m) => m.dir === "in").map((m) => m.txt ?? "").concat(team).flatMap((t) => t.match(/\d[\d,]*/g) ?? []).map(num));
   const ok = (x: number) => theirs.has(x) || known.some((p) => p > 0 && x >= p / 4 && x <= p * 100 && Number.isInteger(Math.round(x / p * 4 * 1e6) / 1e6));
   const said = [...bare.matchAll(/(?:kes|kshs?|sh)\.?\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:\/=|\/-|bob\b|shillings|shilingi)|(\d[\d,]{2,})\s*(?:per|\/|kwa|kila|a)\s*(?:kg|kilo|piece|pc)/gi)].map((m) => num(m[1] ?? m[2] ?? m[3]));
   const bad = said.find((x) => !ok(x));
@@ -213,7 +219,9 @@ export function wrong(d: Draft, c: Ctx, shop: string): string {
   for (const m of bare.matchAll(/\+?\d(?:[\s-]?\d){8,}/g)) if (!/^(?:254|0)(?:787668888|113286336)$/.test(m[0].replace(/\D/g, ""))) return "a phone number that is not ours";
   const links = new Set([MAP, ...c.orders.map(track).filter(Boolean)]);
   for (const u of t.match(/https?:\/\/[^\s<>()]+/g) ?? []) { const x = u.replace(/[.,;!?]+$/, ""); if (!links.has(x) && !/^https:\/\/mombasafish\.com(\/[\w\-./#?=&]*)?$/.test(x)) return "a link that is not ours"; }
-  const paid = c.orders.some((o) => ["Prepaid", "Packed", "In Transit", "Delivered"].includes(o.status));
+  const paid = c.orders.some((o) => ["Prepaid", "Packed", "In Transit", "Delivered"].includes(o.status))
+    || (c.staff_notes ?? []).some((n) => /\b(paid|payment (received|confirmed)|amelipa|ameshalipa|imelipwa|malipo yamefika)\b/i.test(n.note)
+      && !/\b(not|hasn'?t|has not|haven'?t|yet to|unpaid|pending|hajalipa|hajatuma|bado)\b/i.test(n.note));
   if (!paid && /(payment|money)\s+(has been |was |is )?(received|confirmed)|(we|have) (received|got) your (payment|money)|tumepokea (malipo|pesa)|malipo yako yamepokelewa/i.test(t)) return "it says a payment was received, and no paid order is on record";
   if (/refund (is|has been|was) (approved|sent|paid)|(we will|we'll|we have) refund(ed)? you|tutakurudishia|your order (is|has been) (now )?(placed|confirmed|accepted)\b/i.test(t)) return "it promises a refund or confirms an order";
   if (/(can'?t|can’t|cannot|don'?t|don’t|do not|unable to|not able to) (see|know|check|tell|confirm)\b[^.?!]{0,50}\b(stock|catch|landed|available)|(siwezi kuona|siwezi kujua|sijui|sioni)[^.?!]{0,50}(samaki|stoo|stock|leo)/i.test(t)) return "it says we do not know our stock. Say we have a variety and can source more along the coast with quality checks";

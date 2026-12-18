@@ -78,6 +78,7 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
 .ghost{min-height:40px;padding:0 14px;border:1px solid var(--foam);border-radius:6px;background:none;color:var(--foam);font-weight:600;font-size:14px;cursor:pointer}
 .ghost:hover{background:rgba(127,212,193,.1)}.ghost:disabled{opacity:.6;cursor:default}
 .tools p{flex:1 1 200px;font-size:14px;color:var(--dim)}.tools p.act{color:var(--catch);font-weight:500}
+.brief{display:flex;gap:8px;margin-bottom:8px}.brief input{flex:1;min-width:0;padding:9px 12px;font-size:15px;border-style:dashed}
 .file{display:block;margin:4px 0;min-height:40px;padding:0 14px;border:1px solid currentColor;border-radius:6px;background:none;font-weight:600;font-size:14px;cursor:pointer;white-space:normal}
 .file:disabled{opacity:.6;cursor:default}
 .m img,.m video{display:block;max-width:100%;max-height:340px;border-radius:8px;margin:4px 0}
@@ -152,6 +153,7 @@ textarea{resize:none;min-height:46px;max-height:160px;overflow-y:auto;scrollbar-
     <div class="say" id="say" hidden>
       <form id="form">
         <div class="tools" id="tools" hidden><button class="ghost" id="ai" type="button">Suggest a reply</button><p id="aiNote" role="status"></p><button class="plain" id="undo" type="button" hidden>Undo</button></div>
+        <div class="brief" id="brief" hidden><input id="brief-in" maxlength="500" autocomplete="off" placeholder="Tell the AI an update, e.g. paid 1,500, packing now" aria-label="Tell the AI an update for this customer"><button class="ghost" id="briefGo" type="button">Write message</button></div>
         <div class="row"><textarea id="txt" rows="1" maxlength="2000" placeholder="Write a reply" aria-label="Write a reply"></textarea><button class="btn" id="send" type="submit">Send</button></div>
       </form>
       <div class="closed" id="closed" hidden><p id="closedWhy"></p><button class="btn" type="button" id="reopen" hidden>Reopen chat</button><a class="btn" id="via" target="_blank" rel="noopener">Message from 0787</a></div>
@@ -280,7 +282,7 @@ async function openChat(p) {
   cur = p; data = null;
   $('none').hidden = true; ['top', 'msgs', 'say'].forEach((v) => $(v).hidden = false); $('orders').hidden = true;
   $('msgs').innerHTML = '<p class="empty">Loading…</p>';
-  $('txt').value = drafts[p] || ''; grow(); sending = null; aiReset();
+  $('txt').value = drafts[p] || ''; grow(); sending = null; aiReset(); $('brief-in').value = '';
   $('app').classList.add('open'); drawHead(); drawSay(); drawList();
   await loadChat(p, true);
 }
@@ -376,7 +378,7 @@ $('needDone').addEventListener('click', (e) => aiCall(e.target, 'mfm_wa_flag_don
 function drawSay() {
   const t = threads.find((x) => x.phone === cur), left = t && t.last_in ? Date.parse(t.last_in) + DAY - Date.now() : 0;
   const open = replyMode !== 'off' && left > 0;
-  $('form').hidden = !open; $('closed').hidden = open; $('tools').hidden = !aiOn;
+  $('form').hidden = !open; $('closed').hidden = open; $('tools').hidden = !aiOn; $('brief').hidden = !aiOn;
   const asked = t && t.asked, ask = !open && replyMode !== 'off' && t && !t.stopped && !asked;
   $('reopen').hidden = !ask; $('reopen').disabled = !canReopen || reopening;
   $('closedWhy').textContent = replyMode === 'off' ? 'Replies from this page are switched off.'
@@ -492,11 +494,13 @@ $('reopen').addEventListener('click', async () => {
 });
 // A suggestion only fills the reply box. Staff read it, change it and press Send themselves.
 let undoText = '', asking = 0;
-function aiReset() { asking++; $('ai').disabled = false; $('ai').textContent = 'Suggest a reply'; $('aiNote').textContent = ''; $('aiNote').className = ''; $('undo').hidden = true; }
-$('ai').addEventListener('click', async () => {
+function aiReset() { asking++; $('ai').disabled = false; $('ai').textContent = 'Suggest a reply'; $('briefGo').disabled = false; $('briefGo').textContent = 'Write message'; $('aiNote').textContent = ''; $('aiNote').className = ''; $('undo').hidden = true; }
+// An update ("paid 1,500, packing now") is saved as a note the AI keeps for this customer, and turned into a message in the reply box.
+async function suggest(note) {
   aiReset(); const p = cur, before = $('txt').value, mine = asking;
-  $('ai').disabled = true; $('ai').textContent = 'Writing…';
-  const { data: d, error } = await sb.functions.invoke('whatsapp-suggest', { body: { phone: p } });
+  $('ai').disabled = true; $('briefGo').disabled = true; (note ? $('briefGo') : $('ai')).textContent = 'Writing…';
+  const { data: d, error } = await sb.functions.invoke('whatsapp-suggest', { body: note ? { phone: p, note } : { phone: p } });
+  $('briefGo').disabled = false; $('briefGo').textContent = 'Write message';
   if (mine !== asking || cur !== p) return;               // another chat was opened, or the reply was sent
   $('ai').disabled = false; $('ai').textContent = 'Suggest again';
   if (error) {
@@ -504,11 +508,16 @@ $('ai').addEventListener('click', async () => {
     $('aiNote').textContent = m || 'No suggestion. Check your connection and try again.'; return;
   }
   if ($('txt').value !== before) { $('aiNote').textContent = 'You started typing, so your words were kept. Press Suggest again to replace them.'; return; }
+  if (note && $('brief-in').value.trim() === note) $('brief-in').value = '';
   undoText = before; $('txt').value = d.draft; grow(); $('undo').hidden = false;
   $('aiNote').className = d.needs_staff ? 'act' : '';
-  $('aiNote').textContent = d.needs_staff ? 'Needs you: ' + (d.note || 'check this one before replying.') : 'AI draft. Check it before you send.';
+  $('aiNote').textContent = d.needs_staff ? 'Needs you: ' + (d.note || 'check this one before replying.')
+    : note ? 'Written from your update, which the AI will remember for this customer. Check it, then press Send.' : 'AI draft. Check it before you send.';
   $('txt').focus();
-});
+}
+$('ai').addEventListener('click', () => suggest(''));
+$('briefGo').addEventListener('click', () => { const n = $('brief-in').value.trim(); if (!n) { $('brief-in').focus(); return; } suggest(n); });
+$('brief-in').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('briefGo').click(); } });
 $('undo').addEventListener('click', () => { $('txt').value = undoText; grow(); aiReset(); $('txt').focus(); });
 $('msgs').addEventListener('click', (e) => { const b = e.target.closest('[data-file]'); if (b && !b.disabled) openFile(b); });
 $('list').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) openChat(b.dataset.p); });
