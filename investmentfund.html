@@ -106,6 +106,8 @@
       <li>For fish, choose the product and the kilos. Tick the box only when it is at the shop, so stock goes up once.<span class="sw">Kwa samaki, chagua aina na kilo. Weka tiki tu samaki wakiwa dukani, ili stoku iongezeke mara moja.</span></li>
       <li>Do not write the same thing again in the Counter or Shop Admin. It goes to Books by itself.<span class="sw">Usiandike tena kwenye Counter au Shop Admin. Inaingia kwenye vitabu yenyewe.</span></li>
       <li>Daily costs paid from shop sales go in the Counter, not here.<span class="sw">Gharama za kila siku zinazolipwa na mauzo ya duka ziandikwe kwenye Counter, si hapa.</span></li>
+      <li>If fund money passes through a personal M-Pesa, choose where it started, for example Bank, and add the M-Pesa code.<span class="sw">Pesa zikipitia M-Pesa ya mtu binafsi, chagua zilikotoka, mfano Bank, na uweke namba ya M-Pesa.</span></li>
+      <li>Debts from before 25 December 2026 go under Old business debts.<span class="sw">Madeni ya kabla ya tarehe 25 Desemba 2026 yaandikwe kwenye Old business debts.</span></li>
       <li>Made a mistake? Tap Remove on the entry and give the reason, then add it again.<span class="sw">Umekosea? Bonyeza Remove, andika sababu, kisha uandike upya.</span></li>
     </ol></div></section>
     <div class="acts"><a id="wa" target="_blank" rel="noopener">Send this page to Mohammed on WhatsApp</a><a href="shop-admin.html">Shop Admin</a></div>
@@ -117,7 +119,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const sb = createClient('https://tcpqbrchpxpshmqprbkv.supabase.co', 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA');
 const $ = id => document.getElementById(id);
-const CATS = { stock:'Fish and products', equipment:'Shop setup and equipment', packaging:'Packaging and boxes', transport:'Transport', rent:'Rent', utilities:'Power, water and ice', wages:'Wages', marketing:'Marketing', other:'Other' };
+const CATS = { stock:'Fish and products', equipment:'Shop setup and equipment', packaging:'Packaging and boxes', transport:'Transport', rent:'Rent', utilities:'Power, water and ice', wages:'Wages', marketing:'Marketing', old_debt:'Old business debts', other:'Other' };
 const PAY = { mpesa:'M-Pesa', bank:'Bank', cash:'Cash' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kes = n => 'KES ' + Number(n || 0).toLocaleString('en-KE');
