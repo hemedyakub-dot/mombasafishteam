@@ -99,8 +99,8 @@
 </div>
 
 <div id="denied" class="hide" style="text-align:center;padding:50px 22px;color:var(--coral);font-family:var(--mono)">
-  <div style="font-size:15px;margin-bottom:8px">Admin is owner-only.</div>
-  <div style="color:var(--dim);font-size:13px">This account doesn't have owner access. Stock, costs and financials are restricted to the owner.</div>
+  <div style="font-size:15px;margin-bottom:8px">Admin is for the owner and the shop manager.</div>
+  <div style="color:var(--dim);font-size:13px">This account can use the Counter POS and Dispatch, not Shop Admin. Ask Hemed if you need it.</div>
   <div style="margin-top:22px"><button class="btn" id="denyOut" style="max-width:200px;margin:0 auto">Sign out</button></div>
 </div>
 
@@ -236,7 +236,7 @@ const SUPABASE_KEY = 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
-let products = [], editing = null, fUnit = 'kg', fCw = true, fActive = true, staffName = '—';
+let products = [], editing = null, fUnit = 'kg', fCw = true, fActive = true, staffName = '—', isOwner = false;
 
 async function boot(){
   const { data:{ session } } = await sb.auth.getSession();
@@ -249,10 +249,13 @@ async function signIn(){
 }
 async function showApp(session){
   staffName = (session.user.email||'staff').split('@')[0];
-  // OWNER GATE: verify owner via an owner-only call. Non-owners see denied, not the admin.
+  // GATE: owner (everything) or shop manager (stock only). The database enforces the same rules.
   try{
-    const { error } = await sb.rpc('dash_stock_value');
+    const { data: role, error } = await sb.rpc('mfm_shop_role');
     if(error) throw error;
+    if(role !== 'owner' && role !== 'manager') throw new Error('not allowed');
+    isOwner = role === 'owner';
+    $('addNew').classList.toggle('hide', !isOwner);
   }catch(e){
     $('login').classList.add('hide'); $('app').classList.add('hide');
     $('denied').classList.remove('hide');
@@ -299,7 +302,7 @@ async function loadWantedAdmin(){
     html += rows.filter(r=>!r.in_stock_now).map(r => `<div class="wentry" style="border:1px solid var(--faint);border-radius:9px;padding:11px;margin-bottom:7px">
       <div style="margin-bottom:8px"><b>${r.customer_name||'Customer'} · ${r.phone}</b>
         <div style="color:var(--dim);font-size:12px;font-family:var(--mono)">${r.item_text}${r.qty_wanted?` (${r.qty_wanted})`:''} · ${r.product_id?'waiting':'not in catalogue'} · since ${new Date(r.created_at).toLocaleDateString('en-KE')}</div></div>
-      ${!r.product_id ? `<button data-apromote="${r.id}" data-aitem="${(r.item_text||'').replace(/"/g,'&quot;')}" style="width:100%;margin-bottom:6px;background:rgba(127,212,193,.15);border:1px dashed var(--foam);color:var(--foam);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">➕ Add "${r.item_text}" as a product</button>` : ''}
+      ${isOwner && !r.product_id ? `<button data-apromote="${r.id}" data-aitem="${(r.item_text||'').replace(/"/g,'&quot;')}" style="width:100%;margin-bottom:6px;background:rgba(127,212,193,.15);border:1px dashed var(--foam);color:var(--foam);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">➕ Add "${r.item_text}" as a product</button>` : ''}
       <div style="display:flex;gap:6px;margin-bottom:6px">
         <a href="tel:${r.phone}" style="flex:0 0 auto;background:rgba(127,212,193,.12);border:1px solid var(--faint);color:var(--foam);border-radius:7px;padding:7px 12px;text-decoration:none;font-size:15px">📞</a>
         <a href="${waLink(r.phone, r.customer_name, r.item_text, r.in_stock_now)}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;text-decoration:none;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700">💬 WhatsApp</a>
@@ -445,7 +448,7 @@ function renderList(){
       </div>
       <div class="pstock ${zero?'zero':''}"><b>${p.stock_qty}</b><span>${p.sale_unit} left</span></div>
       <button class="padd" data-add="${p.id}" title="Add stock">＋</button>
-      <button class="pedit" data-edit="${p.id}">✎</button>
+      <button class="pedit" data-edit="${p.id}" title="${isOwner ? 'Edit product' : 'Correct stock'}">✎</button>
     </div>`;
   }).join('');
 }
@@ -472,6 +475,20 @@ async function quickAddStock(id){
   const { error } = await sb.rpc('add_shop_stock', { p_product:id, p_qty:n, p_staff:staffName });
   if(error){ toast(error.message, true); return; }
   toast(`✓ Added ${n}${p.sale_unit} ${p.name}`);
+  await loadProducts();
+}
+
+/* The shop manager corrects a stock number; prices and product details stay with the owner. */
+async function correctStock(id){
+  const p = products.find(x => x.id === id);
+  const v = prompt(`Correct the stock of ${p.name}. It shows ${p.stock_qty} ${p.sale_unit}. How much is really there?`, '');
+  if(v === null) return;
+  const n = v.trim() === '' ? NaN : Number(v);
+  if(isNaN(n) || n < 0){ toast('Enter a valid amount', true); return; }
+  if(n === Number(p.stock_qty)){ toast('No change'); return; }
+  const { error } = await sb.rpc('set_shop_stock_logged', { p_product:id, p_new_qty:n, p_staff:staffName, p_type:'correction' });
+  if(error){ toast(error.message, true); return; }
+  toast(`✓ ${p.name} is now ${n} ${p.sale_unit}`);
   await loadProducts();
 }
 
@@ -772,6 +789,7 @@ $('denyOut').addEventListener('click', async ()=>{ await sb.auth.signOut(); loca
 $('plist').addEventListener('click', e => {
   const add = e.target.closest('[data-add]'), ed = e.target.closest('[data-edit]');
   if(add) quickAddStock(Number(add.dataset.add));
+  else if(ed && !isOwner) correctStock(Number(ed.dataset.edit));
   else if(ed) openEdit(products.find(p => p.id === Number(ed.dataset.edit)));
 });
 $('addNew').addEventListener('click', ()=> openEdit(null));
