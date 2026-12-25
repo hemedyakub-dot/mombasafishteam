@@ -522,9 +522,23 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
     </div>
   </section>
 
+  <!-- Old orders passcode (old-orders.html only) -->
+  <section id="oldLock" class="hidden">
+    <form class="card" id="oldLockForm">
+      <h1 id="olTitle">Old orders are locked</h1>
+      <p class="lead" id="olLead"></p>
+      <label for="olCode">Passcode</label>
+      <input id="olCode" type="password" autocomplete="off" maxlength="64">
+      <div id="olNewWrap" class="hidden"><label for="olCode2">Type it again</label><input id="olCode2" type="password" autocomplete="off" maxlength="64"></div>
+      <button class="btn" id="olGo" type="submit">Open</button>
+      <a class="link" href="staff.html" style="margin-top:14px;display:block">← Dispatch</a>
+    </form>
+  </section>
+
   <!-- ORDERS -->
   <section id="appView" class="hidden">
     <div id="oldSummary" class="search-info hidden" role="status"></div>
+    <div class="old-only hidden" style="margin:0 0 14px"><button type="button" class="link" id="olLock">🔒 Lock now</button> &nbsp; <button type="button" class="link" id="olChange">Change passcode</button></div>
     <button type="button" class="new-order dispatch-only" id="newOrderBtn">＋ New order for a customer</button>
     <div class="search-wrap" id="searchWrap">
       <input id="search" type="text" placeholder="Search name, order #, tracking code, SEP, AUG…" autocomplete="off">
@@ -537,7 +551,7 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
       <button class="tab" data-f="mombasa">Mombasa check</button>
       <button class="tab" data-f="road">On the road</button>
       <button class="tab" data-f="done">Finished</button>
-      <button class="tab old-only hidden" data-f="refunds" id="refundsTab">Refunds</button>
+      <button class="tab owner-only hidden" data-f="refunds" id="refundsTab">Refunds</button>
       <button class="tab dispatch-only" data-f="rates">Delivery prices</button>
       <button class="tab old-only hidden" data-f="repeats">Repeat customers</button>
     </div>
@@ -1115,7 +1129,45 @@ let isOwner = false;
 
 let itemsByOrder = {}, srcByOrder = {}, delivByOrder = {}, discByOrder = {}, payByOrder = {}, rates = [];
 
+/* ---- passcode on the old orders: checked by the database, open for 1 hour on this device ---- */
+let olMode = 'open';
+function showOldLock(mode){
+  olMode = mode; orders = allOrders = [];
+  $('appView').classList.add('hidden'); $('oldLock').classList.remove('hidden');
+  $('list').innerHTML = ''; $('olCode').value = ''; $('olCode2').value = '';
+  $('olNewWrap').classList.toggle('hidden', mode === 'open');
+  $('olTitle').textContent = mode === 'open' ? 'Old orders are locked' : mode === 'set' ? 'Set your passcode' : 'Change your passcode';
+  $('olLead').textContent = mode === 'open' ? 'Enter the passcode. It stays open for 1 hour on this device.'
+    : 'At least 6 characters. Do not reuse your sign-in password, and do not let the browser save it.';
+  $('olGo').textContent = mode === 'open' ? 'Open' : 'Save passcode';
+}
+async function oldReady(){
+  const { data, error } = await sb.rpc('mfm_old_lock_status');
+  if(error){ note(error.message, 'err'); return false; }
+  if(data.unlocked){ $('oldLock').classList.add('hidden'); $('appView').classList.remove('hidden'); return true; }
+  const mode = data.set ? 'open' : 'set';
+  if($('oldLock').classList.contains('hidden') || olMode !== mode) showOldLock(mode);
+  return false;
+}
+$('oldLockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('olCode').value;
+  if(olMode !== 'open'){
+    if(code.length < 6){ note('Use at least 6 characters.', 'err'); return; }
+    if(code !== $('olCode2').value){ note('The two passcodes are not the same.', 'err'); return; }
+  }
+  $('olGo').disabled = true;
+  const { data, error } = await sb.rpc(olMode === 'open' ? 'mfm_old_unlock' : 'mfm_old_set_passcode', { p_code: code });
+  $('olGo').disabled = false; $('olCode').value = ''; $('olCode2').value = '';
+  if(error || !data.ok){ note(error ? error.message : data.message, 'err'); return; }
+  if(olMode !== 'open') note('✓ Passcode saved. Keep it somewhere safe.');
+  await load();
+});
+$('olLock').addEventListener('click', async () => { const { error } = await sb.rpc('mfm_old_relock'); if(error) note(error.message, 'err'); else showOldLock('open'); });
+$('olChange').addEventListener('click', () => showOldLock('change'));
+
 async function load(){
+  if(OLD_PAGE && !(await oldReady())) return;
   const { data, error } = await sb.from('mfm_orders')
     .select('order_number, tracking_code, customer_name, contact, county, destination, items, stage, status, payment_status, created_at, stage_changed_at, dispatched_at, delivery_type, rider_name, rider_phone, eta_note')
     .order('date_ordered', { ascending:true });
@@ -1134,9 +1186,9 @@ async function load(){
   const nums = orders.map(o => o.order_number);
   itemsByOrder = {}; srcByOrder = {}; delivByOrder = {}; discByOrder = {}; payByOrder = {};
   await loadBoxes();
-  if(OLD_PAGE) try{
+  if(isOwner) try{
     const { data: rb, error: rbe } = await sb.rpc('mfm_refunds_board');
-    refundsOk = !rbe; refundsBoard = { claims: (!rbe && rb && Array.isArray(rb.claims)) ? rb.claims : [], orders: (!rbe && rb && Array.isArray(rb.orders)) ? rb.orders : [] };
+    refundsOk = !rbe; refundsBoard = { claims: (!rbe && rb && Array.isArray(rb.claims)) ? rb.claims.filter(c => !!c.old === OLD_PAGE) : [], orders: (!rbe && rb && Array.isArray(rb.orders)) ? rb.orders.filter(r => !!r.old === OLD_PAGE) : [] };
   }catch(e){ refundsOk = false; refundsBoard = { claims: [], orders: [] }; }
   refreshRefundsTab();
   oldSummary();
@@ -3131,7 +3183,7 @@ setInterval(() => {
 }, 1000);
 
 /* Refresh from the database occasionally so another staff member's taps show up */
-setInterval(() => { if(orders.length) load(); }, 120000);
+setInterval(() => { if(orders.length) load(); }, 120000);   // a locked page has no orders, so it is left alone
 </script>
 </body>
 </html>
