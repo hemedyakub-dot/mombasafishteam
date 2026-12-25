@@ -124,6 +124,7 @@ table.t .r{text-align:right}
         <p class="meta">Extracted honey (Mangrove + Wild Forest) and honeycomb qualify for wholesale separately. Changes apply to new orders only; orders already placed keep their prices.</p>
         <div id="groupRows"></div>
       </div>
+      <div class="card" id="jarRows" style="padding:1rem"></div>
       <div id="priceRows"></div>
     </section>
   </div>
@@ -141,6 +142,7 @@ let orders = [], staffName = 'staff', isOwner = false, open = null, sheet = null
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kes = (v) => 'KES ' + Number(v || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 });
+const jarSize = (g) => g >= 1000 ? g / 1000 + ' kg' : g + ' g';
 const kg = (v) => Number(v || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 }) + ' kg';
 const when = (t) => new Date(t).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function note(t, kind) { const m = $('msg'); m.textContent = t; m.className = 'msg on ' + (kind || ''); clearTimeout(note._t); note._t = setTimeout(() => m.className = 'msg', kind === 'err' ? 7000 : 4000); }
@@ -238,7 +240,8 @@ function render() {
 }
 function card(o) {
   const isOpen = open === o.order_number;
-  const items = (o.items || []).map((i) => `${esc(i.product)} ${kg(i.kg)} × ${kes(i.unit_kes_per_kg)} = ${kes(i.line_kes)}`).join('<br>');
+  const items = (o.items || []).map((i) => i.jars ? `${esc(i.product)} ${jarSize(i.size_g)} jar × ${i.jars} = ${kes(i.line_kes)}` : `${esc(i.product)} ${kg(i.kg)} × ${kes(i.unit_kes_per_kg)} = ${kes(i.line_kes)}`)
+    .concat(o.bags ? [`Carrier bag × ${o.bags} = ${kes(o.bags * o.bag_kes)}`] : []).join('<br>');
   return `<div class="ord" data-ord="${esc(o.order_number)}">
     <div class="h" data-toggle="1"><span class="ref">${esc(o.order_number)}</span>
       <span class="badge st-${o.status}">${SLABEL[o.status] || o.status}</span>
@@ -296,7 +299,8 @@ function sheetHtml(o) {
   return '';
 }
 function waMessage(o) {
-  const lines = (o.items || []).map((i) => `• ${i.product} ${kg(i.kg)} — ${kes(i.line_kes)}`).join('\n');
+  const lines = (o.items || []).map((i) => `• ${i.product} ${i.jars ? jarSize(i.size_g) + ' jar × ' + i.jars : kg(i.kg)} — ${kes(i.line_kes)}`)
+    .concat(o.bags ? [`• Carrier bag × ${o.bags} — ${kes(o.bags * o.bag_kes)}`] : []).join('\n');
   const deliv = o.fulfilment === 'pickup' ? 'Pickup' : (o.delivery_kes == null ? 'Delivery: we will confirm the cost' : 'Delivery: ' + kes(o.delivery_kes));
   const pay = ['pending', 'awaiting_payment'].includes(o.status) ? `\n\nTotal to pay: ${kes(total(o))}\nPay by M-Pesa Till ${TILL} (Hemed Yakub Hanzuan) and send us the M-Pesa message.` : '';
   const grp = [o.extracted_kg > 0 ? `honey ${o.extracted_pricing}` : '', o.honeycomb_kg > 0 ? `honeycomb ${o.honeycomb_pricing}` : ''].filter(Boolean).join(', ') || o.pricing;
@@ -356,6 +360,10 @@ async function loadPrices() {
   $('groupRows').innerHTML = data.groups.map((g) => `<div class="row" style="margin-top:.6rem" data-group="${esc(g.code)}">
     <label>${esc(gl[g.code] || g.label)} — wholesale from (kg)<input class="g-min" inputmode="decimal" value="${Number(g.wholesale_min_kg)}"></label>
     <button class="b" type="button" data-gsave="1" style="flex:0 0 auto">Save</button></div>`).join('');
+  $('jarRows').innerHTML = !data.sizes ? '' : `<b>Jar prices and offer</b><br><span class="meta">Customers pay the offer price until the last day, then the normal price comes back by itself. Leave the offer empty for no offer. Jars never count towards wholesale.</span>
+    <div class="row" style="margin-top:.6rem"><label>Last day of the offer<input id="ofUntil" type="date" value="${esc(data.offer.until_date)}"></label><label>Carrier bag (KES)<input id="ofBag" inputmode="numeric" value="${data.offer.bag_kes}"></label></div>`
+    + data.sizes.map((z) => `<div class="row jar" data-slug="${esc(z.slug)}" data-size="${z.size_g}" data-active="${z.active}"><label>${esc(z.name)} ${jarSize(z.size_g)}: normal<input class="jz-n" inputmode="numeric" value="${z.normal_kes}"></label><label>Offer<input class="jz-o" inputmode="numeric" value="${z.offer_kes ?? ''}"></label></div>`).join('')
+    + '<div class="acts"><button class="b gold" type="button" id="jarSave">Save jar prices</button></div>';
   $('priceRows').innerHTML = data.products.map((p) => `<div class="card prod ${p.active ? '' : 'off'}" data-slug="${esc(p.slug)}">
     <div class="head">${p.image_url ? `<img src="${esc(/^https:/.test(p.image_url) ? p.image_url : 'https://mombasafish.com/' + p.image_url)}" alt="">` : '<div class="meta">No photo</div>'}
       <div style="flex:1 1 200px"><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="badge st-cancelled">Off sale</span>'}<br><span class="meta">${esc(gl[p.pricing_group] || p.pricing_group)}</span><br>
@@ -372,6 +380,15 @@ async function loadPrices() {
     <div class="acts"><button class="b gold" type="button" data-psave="1">Save product details</button></div>
   </div>`).join('');
 }
+$('jarRows').addEventListener('click', async (e) => {
+  if (e.target.id !== 'jarSave') return;
+  const num = (v) => v.trim() === '' ? null : Number(v.replace(/[,\s]/g, ''));
+  const sizes = [...document.querySelectorAll('#jarRows .jar')].map((r) => ({ slug: r.dataset.slug, size_g: Number(r.dataset.size), normal_kes: num(r.querySelector('.jz-n').value), offer_kes: num(r.querySelector('.jz-o').value), active: r.dataset.active === 'true' }));
+  if (!confirm('Save these jar prices? The customer page shows them straight away; orders already placed keep their price.')) return;
+  const { error } = await sb.rpc('mfm_honey_set_offer', { p_until: $('ofUntil').value || null, p_bag: num($('ofBag').value), p_sizes: sizes });
+  if (error) return note(error.message, 'err');
+  note('Jar prices saved.'); loadPrices();
+});
 $('groupRows').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-gsave]'); if (!b) return;
   const row = b.closest('[data-group]'), v = Number(row.querySelector('.g-min').value.replace(',', '.'));

@@ -192,7 +192,7 @@ function serverPrice(lines) {
     'H14 details sent as typed', p);
   const dn = await txt('#done');
   ok(dn.includes('Thank you for ordering from MombasaFish!') && dn.includes('Your order has been received. Our team will contact you to confirm payment and fulfilment.')
-     && (await txt('#doneRef')) === 'MSA-NOV 231' && dn.includes('KES 7,400') && dn.includes('extracted honey retail') && dn.includes('honeycomb retail'),
+     && (await txt('#doneRef')) === 'MSA-NOV 231' && dn.includes('KES 7,400') && dn.includes('Mangrove Honey 2 kg') && dn.includes('Natural Honeycomb 1 kg'),
     'H15 confirmation: thank-you message, reference and amount (2 + 1 kg honey 5,200 + 1 kg comb 2,200 = 7,400)', dn);
   const wa = await page.getAttribute('#doneWa', 'href');
   ok(wa.startsWith('https://wa.me/254113286336') && decodeURIComponent(wa).includes('MSA-NOV 231'), 'H16 WhatsApp help link carries the order reference');
