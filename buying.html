@@ -19,7 +19,7 @@
     <h2>Owed to suppliers</h2>
     <div class="card" id="owed"></div>
     <form class="card hide" id="payf">
-      <div class="row"><b id="payTitle"></b><button type="button" class="small" id="payX">Close</button></div>
+      <div class="row"><b id="payTitle" style="flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal"></b><button type="button" class="small" id="payX">Close</button></div>
       <label for="pamt">Amount paid (KES)</label><input id="pamt" type="number" inputmode="numeric" min="1" step="1" required>
       <label id="p1">Whose money?</label><div class="pick" role="radiogroup" aria-labelledby="p1" data-name="ppot"></div><div class="sub" id="ppotHint" style="margin-top:6px"></div>
       <label id="p2">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="p2" data-name="pfrom"></div>
