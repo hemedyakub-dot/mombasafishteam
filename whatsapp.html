@@ -206,9 +206,10 @@ async function boot() {
     if (boot.sent !== key) { boot.sent = key; sendCode(); }
     return;
   }
-  const { data: staff, error: e2 } = await sb.from('mfm_staff').select('full_name').eq('user_id', session.user.id).maybeSingle();
+  const { data: staff, error: e2 } = await sb.from('mfm_staff').select('full_name, role').eq('user_id', session.user.id).maybeSingle();
   if (e2) { $('notice').textContent = 'Could not load. Check your connection and reload the page.'; $('notice').hidden = false; return; }
   if (!staff) { toast('This account is not registered as staff. Ask Hemed to add you.'); await sb.auth.signOut(); return; }
+  if (staff.role !== 'owner') { lock(); $('notice').textContent = 'The WhatsApp inbox is for the owner only.'; $('notice').hidden = false; return; }
   $('app').hidden = false; ready = true; drawAlerts();
   await refresh();
   if (alertsOn && canPush && Notification.permission === 'granted') pushOn();
