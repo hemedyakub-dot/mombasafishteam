@@ -1622,6 +1622,7 @@ function orderCard(o){
       ${srcBlock(o)}
       ${unpaid ? payBlock : notify}
       ${acts ? `<div class="acts">${acts}</div>` : ''}
+      ${!OLD_PAGE && isOwner && !unpaid && (o.stage === 1 || o.stage === 2) ? `<div class="acts"><a class="act" style="text-align:center;text-decoration:none" href="buying.html?pot=stock&order=${encodeURIComponent(o.order_number)}">🐟 Take fish from shop stock</a></div>` : ''}
       ${OLD_PAGE && o.stage >= 1 && o.stage <= 3 ? `<div class="acts"><button type="button" class="act" data-back="${esc(o.order_number)}">↩ Move back to Dispatch</button></div>` : ''}
     </div>`;
   }
