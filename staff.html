@@ -214,7 +214,7 @@ input:focus{outline:none;border-color:var(--foam)}
 .undo:hover{background:#96e0d0}
 .undo-c{opacity:.7;font-variant-numeric:tabular-nums}
 .empty{text-align:center;padding:46px 20px;color:var(--dim);font-size:14px}
-.hidden{display:none}
+.hidden,.new-order.hidden{display:none}
 
 /* delivery type marker on each order */
 .dtype{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;
@@ -461,6 +461,7 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
     <div class="sub">Staff only</div>
     <div class="who hidden" id="who">
       <span id="whoName"></span>
+      <a class="link owner-only hidden" id="oldLink" href="old-orders.html" style="margin-right:.6rem">🗂 Old orders</a>
       <a class="link" href="honey-orders.html" style="margin-right:.6rem">🍯 Honey orders</a>
       <a class="link" href="whatsapp.html" style="margin-right:.6rem">💬 WhatsApp</a>
       <button class="link" id="out">Sign out</button>
@@ -523,7 +524,8 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
 
   <!-- ORDERS -->
   <section id="appView" class="hidden">
-    <button type="button" class="new-order" id="newOrderBtn">＋ New order for a customer</button>
+    <div id="oldSummary" class="search-info hidden" role="status"></div>
+    <button type="button" class="new-order dispatch-only" id="newOrderBtn">＋ New order for a customer</button>
     <div class="search-wrap" id="searchWrap">
       <input id="search" type="text" placeholder="Search name, order #, tracking code, SEP, AUG…" autocomplete="off">
       <button class="search-clear" id="searchClear" type="button">✕</button>
@@ -535,9 +537,9 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
       <button class="tab" data-f="mombasa">Mombasa check</button>
       <button class="tab" data-f="road">On the road</button>
       <button class="tab" data-f="done">Arrived</button>
-      <button class="tab" data-f="refunds" id="refundsTab">Refunds</button>
-      <button class="tab" data-f="rates">Delivery prices</button>
-      <button class="tab owner-only hidden" data-f="repeats">Repeat customers</button>
+      <button class="tab old-only hidden" data-f="refunds" id="refundsTab">Refunds</button>
+      <button class="tab dispatch-only" data-f="rates">Delivery prices</button>
+      <button class="tab old-only hidden" data-f="repeats">Repeat customers</button>
     </div>
     <div class="zones" id="zones" role="group" aria-label="Show orders for one area"></div>
     <div id="list"></div>
@@ -931,7 +933,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const STAGE = {1:['Confirmed','p1'],2:['Packed','p2'],3:['On the road','p3'],4:['Arrived','p4'],'-1':['Cancelled','pX']};
 const isUnpaid = o => o.status === 'Pending Payment' && o.stage === 1;
-let orders = [], filter = 'todo', searchQuery = '';
+/* Old orders live on old-orders.html (owner only). That file is this page with OLD_PAGE = true; the database keeps them from staff logins. */
+const OLD_PAGE = false;
+let orders = [], allOrders = [], filter = 'todo', searchQuery = '';
 let refundsBoard = { claims: [], orders: [] }, rfAct = null, refundsOk = true;
 
 function note(text, kind='ok'){
@@ -1101,6 +1105,9 @@ async function boot(){
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   isOwner = staff.role === 'owner';
+  if(OLD_PAGE && !isOwner){ location.replace('staff.html'); return; }
+  document.querySelectorAll('.old-only').forEach(el => el.classList.toggle('hidden', !OLD_PAGE));
+  document.querySelectorAll('.dispatch-only').forEach(el => el.classList.toggle('hidden', OLD_PAGE));
   if(isOwner) document.querySelectorAll('.owner-only').forEach(el => el.classList.remove('hidden'));
   await load();
 }
@@ -1113,17 +1120,26 @@ async function load(){
     .select('order_number, tracking_code, customer_name, contact, county, destination, items, stage, status, payment_status, created_at, stage_changed_at, dispatched_at, delivery_type, rider_name, rider_phone, eta_note')
     .order('date_ordered', { ascending:true });
   if(error){ note(error.message,'err'); return; }
-  orders = data || [];
+  allOrders = data || [];
+  let oldSet = new Set();
+  if(isOwner){   // staff never receive old orders from the database, so only the owner's list needs splitting
+    const { data: od, error: oe } = await sb.from('mfm_old_orders').select('order_number');
+    if(oe){ note(oe.message, 'err'); return; }
+    oldSet = new Set((od || []).map(x => x.order_number));
+  }
+  orders = allOrders.filter(o => oldSet.has(o.order_number) === OLD_PAGE);
+  if(OLD_PAGE){ $('oldLink').textContent = '← Dispatch'; $('oldLink').href = 'staff.html'; }
 
   // Pull per-item states for all visible orders in one query
   const nums = orders.map(o => o.order_number);
   itemsByOrder = {}; srcByOrder = {}; delivByOrder = {}; discByOrder = {}; payByOrder = {};
   await loadBoxes();
-  try{
+  if(OLD_PAGE) try{
     const { data: rb, error: rbe } = await sb.rpc('mfm_refunds_board');
     refundsOk = !rbe; refundsBoard = { claims: (!rbe && rb && Array.isArray(rb.claims)) ? rb.claims : [], orders: (!rbe && rb && Array.isArray(rb.orders)) ? rb.orders : [] };
   }catch(e){ refundsOk = false; refundsBoard = { claims: [], orders: [] }; }
   refreshRefundsTab();
+  oldSummary();
   try{
     const { data: rr, error: re } = await sb.from('mfm_delivery_rates').select('id, courier, county, charge_kes, note, updated_by, updated_at').eq('active', true).order('courier').order('county', { nullsFirst: false });
     rates = re ? [] : (rr || []);
@@ -1554,9 +1570,17 @@ function orderCard(o){
       ${srcBlock(o)}
       ${unpaid ? payBlock : notify}
       ${acts ? `<div class="acts">${acts}</div>` : ''}
+      ${OLD_PAGE && o.stage >= 1 && o.stage <= 3 ? `<div class="acts"><button type="button" class="act" data-back="${esc(o.order_number)}">↩ Move back to Dispatch</button></div>` : ''}
     </div>`;
   }
 }
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-back]'); if(!b) return;
+  b.disabled = true;
+  const { error } = await sb.rpc('mfm_old_order_return', { p_order: b.dataset.back });
+  if(error){ b.disabled = false; note(error.message, 'err'); return; }
+  await load(); note(`${b.dataset.back} is back on Dispatch.`);
+});
 
 function renderMombasa(){
   const list = $('list');
@@ -2164,6 +2188,13 @@ function rfLeft(dueIso){
 }
 const rfDate = iso => new Date(iso).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const rfWa = phone => digitsOf(phone).replace(/^0/, '254');
+function oldSummary(){
+  if(!OLD_PAGE) return;
+  const open = orders.filter(o => o.stage >= 1 && o.stage <= 3), unpaid = open.filter(isUnpaid).length, paid = open.length - unpaid, rf = rfOpen();
+  $('oldSummary').classList.remove('hidden');
+  $('oldSummary').textContent = !refundsOk ? `${paid} paid to finish · ${unpaid} unpaid · refunds could not be loaded`
+    : paid + unpaid + rf === 0 ? 'Everything here is finished. This page can be closed.' : `Still to finish: ${paid} paid · ${unpaid} unpaid · ${rf} refunds`;
+}
 function rfOpen(){
   return refundsBoard.orders.filter(r => !r.paid_at).length + refundsBoard.claims.filter(c => ['new', 'in_review', 'approved'].includes(c.status)).length;
 }
@@ -2323,7 +2354,7 @@ function noAddLine(){
 function noPhoneChanged(){
   const d = digitsOf($('noPhone').value), box = $('noKnown');
   if(d.length < 10){ box.hidden = true; return; }
-  const mine = orders.filter(o => digitsOf(o.contact) === d).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const mine = allOrders.filter(o => digitsOf(o.contact) === d).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   if(!mine.length){ box.hidden = true; return; }
   const last = mine[0], recent = mine.find(o => o.stage !== -1 && (Date.now() - new Date(o.created_at)) < 72 * 3600e3);
   box.innerHTML = (recent ? `⚠ This number already has an order from the last 3 days: <b>${esc(recent.order_number)}</b> (${esc(recent.status || '')}). Make sure it is not the same order.<br>` : '')
