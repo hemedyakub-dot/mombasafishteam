@@ -453,7 +453,9 @@ function openTrace(){
   $('trmodal').classList.add('show');
 }
 function renderGrid(){
-  $('grid').innerHTML = products.map(function(p){
+  // honey is sold here in jars; the kilos behind the jars stay in Shop Admin and in the stock count
+  const bulk = new Set(products.map(p => p.jar_of).filter(Boolean));
+  $('grid').innerHTML = products.filter(p => !bulk.has(p.id)).map(function(p){
     const out = (!p.in_stock || p.stock_qty <= 0);
     const low = (!out && p.stock_qty <= 2);
     const stockTxt = out ? 'OUT' : (p.stock_qty + (p.sale_unit==='kg'?'kg':''));

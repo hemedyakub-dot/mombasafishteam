@@ -449,7 +449,7 @@ function renderList(){
     return `<div class="prow ${p.active?'':'off'}">
       <div class="pinfo">
         <div class="n">${p.name}${p.sw_name?`<small>${p.sw_name}</small>`:''}</div>
-        <div class="m">KES ${fmt(p.price)}/${p.sale_unit} · ${p.catch_weight?'by weight':'per pack'}${p.active?'':' · hidden'}</div>
+        <div class="m">KES ${fmt(p.price)}/${p.sale_unit} · ${p.jar_of?'price from the honey page':p.catch_weight?'by weight':'per pack'}${p.active?'':' · hidden'}</div>
       </div>
       <div class="pstock ${zero?'zero':''}"><b>${p.stock_qty}</b><span>${p.sale_unit} left</span></div>
       <button class="padd" data-add="${p.id}" title="Add stock">＋</button>
@@ -473,13 +473,14 @@ async function loadSummary(){
 /* ---------- add stock (intake) ---------- */
 async function quickAddStock(id){
   const p = products.find(x => x.id === id);
-  const qty = prompt(`Add stock for ${p.name} (${p.sale_unit}). How much arrived?`, '');
+  const from = p.jar_of && products.find(x => x.id === p.jar_of);
+  const qty = prompt(from ? `How many ${p.name} jars did you pack? The honey comes out of ${from.name}, which has ${from.stock_qty} kg.` : `Add stock for ${p.name} (${p.sale_unit}). How much arrived?`, '');
   if(qty === null) return;
   const n = parseFloat(qty);
   if(isNaN(n) || n <= 0){ toast('Enter a valid amount', true); return; }
   const { error } = await sb.rpc('add_shop_stock', { p_product:id, p_qty:n, p_staff:staffName });
   if(error){ toast(error.message, true); return; }
-  toast(`✓ Added ${n}${p.sale_unit} ${p.name}`);
+  toast(from ? `✓ ${n} × ${p.name} packed` : `✓ Added ${n}${p.sale_unit} ${p.name}`);
   await loadProducts();
 }
 

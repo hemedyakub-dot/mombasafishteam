@@ -53,7 +53,10 @@ const proof = proofBox($('proof'), r => { if(r.amount) $('amt').value = r.amount
 const load = async () => { const d = await rpc('mfm_buy_view'); if(!d) return false; D = d; draw(); return true; };
 const prod = () => D?.products.find(p => String(p.id) === $('prod').value);
 function per(){ const q = Number($('qty').value), a = Number($('amt').value); $('per').textContent = q > 0 && a > 0 && !$('fishBox').classList.contains('hide') ? `${kes(a / q)} per ${$('unit').textContent}` : ''; }
+let jarsShown = null;
 function ui(){
+  // jars are packed in the shop, never bought: they show only when taking from shop stock
+  const wantJars = picked('pot') === 'stock'; if(D && jarsShown !== wantJars){ jarsShown = wantJars; draw(); return; }
   const pot = picked('pot'), st = pot === 'stock', pre = pot === 'prepay', kind = pre ? picked('kind') || 'fish' : 'fish', fish = kind === 'fish', place = picked('place'), p = prod();
   $('orderBox').classList.toggle('hide', !pre && !st); $('order').required = pre || st; $('l2').classList.toggle('hide', st); document.querySelector('[data-name=kind]').classList.toggle('hide', st);
   ['payBox', 'payBox2'].forEach(i => $(i).classList.toggle('hide', st)); $('amt').required = !st; document.querySelectorAll('input[name=from]').forEach(i => i.required = !st);
@@ -67,7 +70,7 @@ function ui(){
 }
 function draw(){
   const keep = $('prod').value, ko = $('order').value;
-  $('prod').innerHTML = '<option value="">Choose…</option>' + D.products.map(p => `<option value="${p.id}">${esc(p.name)}${p.sw ? ' · ' + esc(p.sw) : ''}</option>`).join(''); $('prod').value = keep;
+  $('prod').innerHTML = '<option value="">Choose…</option>' + D.products.filter(p => p.unit !== 'jar' || picked('pot') === 'stock').map(p => `<option value="${p.id}">${esc(p.name)}${p.sw ? ' · ' + esc(p.sw) : ''}</option>`).join(''); $('prod').value = keep;
   $('order').innerHTML = D.orders.length ? '<option value="">Choose…</option>' + D.orders.map(o => `<option value="${esc(o.no)}">${esc(o.no)} · ${esc(o.name)}${o.stage === 4 ? ' (delivered)' : ''}</option>`).join('') : '<option value="">No paid orders on Dispatch</option>'; $('order').value = ko;
   const way = D.buys.filter(b => b.status === 'on_the_way' && !b.voided);
   $('way').innerHTML = way.length ? way.map(b => `<form class="ent" data-rec="${b.id}"><div class="row"><span class="w"><b>${esc(b.item)}</b></span><b>${b.qty} ${b.unit} sent</b></div><div class="sub">${day(b.bought_on)} · bought by ${esc(b.bought_by)}</div>
