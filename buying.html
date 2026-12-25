@@ -14,32 +14,46 @@
 <div id="app" class="hide">
   <header><b>BUYING</b><button class="small" id="out" type="button">Sign out</button></header><nav class="tabs" aria-label="Shop pages"><a href="money.html">Money</a><a href="buying.html" aria-current=page>Buying</a><a href="investmentfund.html">Investment fund</a><a href="shop-admin.html">Shop Admin</a></nav>
   <main>
-    <h2 style="margin-top:6px">Coming from Shimoni</h2>
+    <h2 style="margin-top:6px">On the way to Mombasa</h2>
     <div class="card" id="way"></div>
+    <h2>Owed to suppliers</h2>
+    <div class="card" id="owed"></div>
+    <form class="card hide" id="payf">
+      <div class="row"><b id="payTitle"></b><button type="button" class="small" id="payX">Close</button></div>
+      <label for="pamt">Amount paid (KES)</label><input id="pamt" type="number" inputmode="numeric" min="1" step="1" required>
+      <label id="p1">Whose money?</label><div class="pick" role="radiogroup" aria-labelledby="p1" data-name="ppot"></div><div class="sub" id="ppotHint" style="margin-top:6px"></div>
+      <label id="p2">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="p2" data-name="pfrom"></div>
+      <label id="p3">Who paid</label><div class="pick" role="radiogroup" aria-labelledby="p3" data-name="pby"></div>
+      <div id="pproof"></div>
+      <div class="two"><div><label for="pdate">Date</label><input id="pdate" type="date" required></div><div><label for="pref">M-Pesa code</label><input id="pref" maxlength="24" autocomplete="off"></div></div>
+      <button class="go" id="psave">Save payment</button>
+    </form>
     <h2>Record a purchase</h2>
     <form class="card" id="add">
       <label id="l1" style="margin-top:0">What paid for it?</label><div class="pick four" role="radiogroup" aria-labelledby="l1" data-name="pot"></div><div class="sub" id="potHint" style="margin-top:6px"></div>
       <div id="orderBox" class="hide"><label for="order">For which order?</label><select id="order"></select><div class="sub" id="orderHint" style="margin-top:6px"></div>
         <label id="l2">What is it?</label><div class="pick" role="radiogroup" aria-labelledby="l2" data-name="kind"></div></div>
+      <div id="supBox" class="hide"><label for="sup">Who do you owe?</label><input id="sup" list="sups" maxlength="60" autocomplete="off" placeholder="Majoreni Beekeepers"><datalist id="sups"></datalist></div>
       <div id="placeBox"><label id="l3">Bought in</label><div class="pick" role="radiogroup" aria-labelledby="l3" data-name="place"></div><div class="sub" id="placeHint" style="margin-top:6px"></div></div>
       <div id="fishBox"><label for="prod">Product</label><select id="prod"></select><div class="sub" id="stockHint" style="margin-top:6px"></div>
         <div id="itemBox" class="hide"><label for="item">What was bought</label><input id="item" maxlength="120" autocomplete="off"></div>
         <label for="qty">How much (<span id="unit">kg</span>)</label><input id="qty" type="number" inputmode="decimal" min="0" step="any"></div>
-      <div id="payBox"><label for="amt">Total paid (KES)</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" required><div class="sub" id="per" style="margin-top:6px"></div>
-      <label id="l4">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="l4" data-name="from"></div>
+      <div id="payBox"><label for="amt" id="amtL">Total paid (KES)</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" required><div class="sub" id="per" style="margin-top:6px"></div>
+      <div id="fromBox"><label id="l4">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="l4" data-name="from"></div></div>
       </div><label id="l5">Who did it</label><div class="pick" role="radiogroup" aria-labelledby="l5" data-name="by"></div>
       <div id="payBox2"><div id="proof"></div>
-      <div class="two"><div><label for="date">Date</label><input id="date" type="date" required></div><div><label for="ref">M-Pesa code</label><input id="ref" maxlength="24" autocomplete="off"></div></div></div>
+      <div class="two"><div><label for="date">Date</label><input id="date" type="date" required></div><div id="refBox"><label for="ref">M-Pesa code</label><input id="ref" maxlength="24" autocomplete="off"></div></div></div>
       <button class="go" id="save">Save purchase</button>
     </form>
     <h2>Orders: paid and spent</h2><div class="card" id="orders"></div>
     <h2>Purchases</h2><div class="card" id="list"></div>
     <section class="guide"><h2>How this works · Jinsi inavyofanya kazi</h2><div class="card"><ol style="margin:0;padding-left:20px">
       <li>The buyer writes the cost once. Nobody writes it again.<span class="sw">Aliyenunua aandike gharama mara moja tu. Mwingine asiandike tena.</span></li>
-      <li>Fish from Shimoni waits at the top. When it arrives, weigh it, write the kilos and tap Received. Do not use + in Shop Admin.<span class="sw">Samaki wa Shimoni wanasubiri hapo juu. Wakifika, wapime, andika kilo, bonyeza Received. Usitumie + kwenye Shop Admin.</span></li>
+      <li>Fish or honey on its way waits at the top. When it arrives, weigh it, write the kilos and tap Received. Do not use + in Shop Admin.<span class="sw">Samaki wa Shimoni wanasubiri hapo juu. Wakifika, wapime, andika kilo, bonyeza Received. Usitumie + kwenye Shop Admin.</span></li>
       <li>Fish bought in Mombasa goes into shop stock by itself.<span class="sw">Samaki wa Mombasa wanaingia kwenye stoku wenyewe.</span></li>
       <li>Fish for a paid order goes to the customer, never into shop stock.<span class="sw">Samaki wa oda iliyolipwa ni wa mteja, hawaingii kwenye stoku ya duka.</span></li>
       <li>Filling an order with fish from the shop? Choose Shop stock, so the kilos come out. If the order is cancelled, tap Remove to put them back.<span class="sw">Ukijaza oda kwa samaki wa duka, chagua Shop stock ili kilo zitoke. Oda ikifutwa, bonyeza Remove zirudi.</span></li>
+      <li>Took honey or fish without paying? Choose On credit. It joins the debt, not the money paid out. When you pay, tap Pay under Owed to suppliers. Do not record it again as a purchase.<span class="sw">Umechukua asali au samaki bila kulipa? Chagua On credit. Ukilipa, bonyeza Pay kwenye Owed to suppliers. Usiandike tena kama manunuzi.</span></li>
     </ol></div></section>
   </main>
 </div>
@@ -47,8 +61,11 @@
 <script type="module">
 import { $, PAY, esc, kes, today, day, newId, msg, picks, picked, pick, rpc, run, proofBox, proofBtn, proofs } from './shopkit.js';
 let D = null, client = newId();
-const POT = { fund:'Investment fund', shop:'Shop money', prepay:'Customer prepayment', stock:'Shop stock' }, SHORT = { fund:'Fund', shop:'Shop money', prepay:'Prepaid order', stock:'Shop stock' };
+const POT = { fund:'Investment fund', shop:'Shop money', prepay:'Customer prepayment', stock:'Shop stock', credit:'On credit' }, SHORT = { fund:'Fund', shop:'Shop money', prepay:'Prepaid order', stock:'Shop stock', credit:'On credit' };
 picks('pot', SHORT); picks('kind', { fish:'Fish', transport:'Transport', box:'Box, ice' }); picks('place', { shimoni:'Shimoni', mombasa:'Mombasa' }); picks('from', PAY); picks('by', { Hemed:'Hemed', Mohammed:'Mohammed' });
+picks('ppot', { shop:'Shop money', fund:'Fund' }); picks('pfrom', PAY); picks('pby', { Hemed:'Hemed', Mohammed:'Mohammed' });
+let paying = null, payId = newId();
+const pproof = proofBox($('pproof'), r => { if(r.amount) $('pamt').value = r.amount; if(r.ref) $('pref').value = r.ref; if(r.date && r.date <= today()) $('pdate').value = r.date; });
 const proof = proofBox($('proof'), r => { if(r.amount) $('amt').value = r.amount; if(r.ref) $('ref').value = r.ref; if(r.date && r.date <= today()) $('date').value = r.date; per(); });
 const load = async () => { const d = await rpc('mfm_buy_view'); if(!d) return false; D = d; draw(); return true; };
 const prod = () => D?.products.find(p => String(p.id) === $('prod').value);
@@ -57,18 +74,27 @@ let jarsShown = null;
 function ui(){
   // jars are packed in the shop, never bought: they show only when taking from shop stock
   const wantJars = picked('pot') === 'stock'; if(D && jarsShown !== wantJars){ jarsShown = wantJars; draw(); return; }
-  const pot = picked('pot'), st = pot === 'stock', pre = pot === 'prepay', kind = pre ? picked('kind') || 'fish' : 'fish', fish = kind === 'fish', place = picked('place'), p = prod();
+  const pot = picked('pot'), cr = pot === 'credit', st = pot === 'stock', pre = pot === 'prepay', kind = pre ? picked('kind') || 'fish' : 'fish', fish = kind === 'fish', place = picked('place'), p = prod();
   $('orderBox').classList.toggle('hide', !pre && !st); $('order').required = pre || st; $('l2').classList.toggle('hide', st); document.querySelector('[data-name=kind]').classList.toggle('hide', st);
-  ['payBox', 'payBox2'].forEach(i => $(i).classList.toggle('hide', st)); $('amt').required = !st; document.querySelectorAll('input[name=from]').forEach(i => i.required = !st);
-  $('stockHint').textContent = st && p ? `${p.stock} ${p.unit} in the shop now.` : ''; $('save').textContent = st ? 'Take from shop stock' : 'Save purchase';
+  ['payBox', 'payBox2'].forEach(i => $(i).classList.toggle('hide', st)); $('amt').required = !st; document.querySelectorAll('input[name=from]').forEach(i => i.required = !st && !cr);
+  $('l3').textContent = cr ? 'Where is it now?' : 'Bought in'; [['shimoni', 'Coming to Mombasa', 'Shimoni'], ['mombasa', 'Already in Mombasa', 'Mombasa']].forEach(([v, a, b]) => document.querySelector(`input[name=place][value=${v}]`).nextElementSibling.textContent = cr ? a : b);
+  $('supBox').classList.toggle('hide', !cr); $('sup').required = cr; ['fromBox', 'refBox', 'proof'].forEach(i => $(i).classList.toggle('hide', cr)); $('amtL').textContent = cr ? 'Total you will owe (KES)' : 'Total paid (KES)';
+  $('stockHint').textContent = st && p ? `${p.stock} ${p.unit} in the shop now.` : ''; $('save').textContent = st ? 'Take from shop stock' : cr ? 'Save on credit' : 'Save purchase';
   document.querySelectorAll('input[name=kind]').forEach(i => i.required = pre);
   $('placeBox').classList.toggle('hide', !fish || st); $('fishBox').classList.toggle('hide', !fish); document.querySelectorAll('input[name=place]').forEach(i => i.required = fish && !st);
   $('prod').required = fish && !pre; $('qty').required = fish; $('itemBox').classList.toggle('hide', !pre || !!p); $('item').required = pre && fish && !p; $('unit').textContent = p ? p.unit : 'kg';
-  $('potHint').textContent = !D ? '' : pot === 'fund' ? `${kes(D.fund_left)} left in the fund.` : pot === 'shop' ? `${kes(D.shop)} is the shop's own money.` : pre ? 'This is the customer\'s money. It goes on their order only.' : st ? 'The kilos leave shop stock and the order carries their cost. No money moves.' : '';
+  $('potHint').textContent = !D ? '' : pot === 'fund' ? `${kes(D.fund_left)} left in the fund.` : pot === 'shop' ? `${kes(D.shop)} is the shop's own money.` : pre ? 'This is the customer\'s money. It goes on their order only.' : st ? 'The kilos leave shop stock and the order carries their cost. No money moves.' : cr ? 'You take the goods now and pay later. No money leaves the till today.' : '';
   $('placeHint').textContent = pre ? 'It goes to the customer, not into shop stock.' : place === 'shimoni' ? 'It joins shop stock when it is received in Mombasa.' : place === 'mombasa' ? 'It joins shop stock now.' : '';
   const o = D?.orders.find(x => x.no === $('order').value); $('orderHint').textContent = o ? `${o.items} · paid ${kes(o.paid)}, spent ${kes(o.spent)}, left ${kes(o.paid - o.spent)}` : ''; per();
 }
+function drawOwed(){
+  $('sups').innerHTML = [...new Set(['Majoreni Beekeepers', ...D.credit.map(c => c.supplier)])].map(s => `<option value="${esc(s)}">`).join('');
+  const owed = D.credit.filter(c => c.owed > 0), all = owed.reduce((a, c) => a + Number(c.owed), 0);
+  $('owed').innerHTML = (owed.length ? (owed.length > 1 ? `<div class="row"><b>Total</b><b>${kes(all)}</b></div>` : '') + owed.map(c => `<div class="ent"><div class="row"><span class="w"><b>${esc(c.supplier)}</b></span><b class="bad">${kes(c.owed)}</b></div><div class="sub">Taken ${kes(c.taken)} · paid ${kes(c.paid)} · oldest from ${day(c.since)}</div><div class="btns"><button type="button" class="small" data-pay="${esc(c.supplier)}">Pay</button></div></div>`).join('') : '<div class="sub">You owe nothing. Choose On credit below when you take goods and pay later.</div>')
+    + (D.pays.length ? `<details style="margin-top:10px"><summary>Payments made</summary>${D.pays.map(p => `<div class="ent ${p.voided ? 'off' : ''}"><div class="row"><span class="w">${esc(p.supplier)}</span><b>${kes(p.amount_kes)}</b></div><div class="sub">${day(p.paid_on)} · ${POT[p.pot]} · ${PAY[p.paid_from]}${p.mpesa_ref ? ' ' + esc(p.mpesa_ref) : ''} · ${esc(p.paid_by)}</div>${p.voided ? `<div class="sub">Removed: ${esc(p.void_reason)}</div>` : `<div class="btns">${proofBtn(p)}<button type="button" class="small" data-rmpay="${p.id}">Remove</button></div>`}</div>`).join('')}</details>` : '');
+}
 function draw(){
+  drawOwed();
   const keep = $('prod').value, ko = $('order').value;
   $('prod').innerHTML = '<option value="">Choose…</option>' + D.products.filter(p => p.unit !== 'jar' || picked('pot') === 'stock').map(p => `<option value="${p.id}">${esc(p.name)}${p.sw ? ' · ' + esc(p.sw) : ''}</option>`).join(''); $('prod').value = keep;
   $('order').innerHTML = D.orders.length ? '<option value="">Choose…</option>' + D.orders.map(o => `<option value="${esc(o.no)}">${esc(o.no)} · ${esc(o.name)}${o.stage === 4 ? ' (delivered)' : ''}</option>`).join('') : '<option value="">No paid orders on Dispatch</option>'; $('order').value = ko;
@@ -77,7 +103,7 @@ function draw(){
     <label for="r${b.id}">How much arrived (${b.unit})</label><div class="two"><input id="r${b.id}" type="number" inputmode="decimal" min="0" step="any" required><button class="go" style="margin:0">Received</button></div></form>`).join('') : '<div class="sub">Nothing on the way.</div>';
   $('orders').innerHTML = D.orders.length ? D.orders.map(o => `<div class="cat"><div class="row"><span>${esc(o.no)} · ${esc(o.name)}</span><b class="${o.paid < o.spent ? 'bad' : ''}">${kes(o.paid - o.spent)}</b></div><div class="sub">Paid ${kes(o.paid)} · spent ${kes(o.spent)}${o.stage === 4 ? ' · delivered' : ''}${o.paid < o.spent ? ' · ⚠ costs more than was paid' : ''}</div></div>`).join('') : '<div class="sub">Paid orders from Dispatch show here with what is left after their costs.</div>';
   $('list').innerHTML = D.buys.length ? D.buys.map(b => { const gap = b.received_qty != null ? b.qty - b.received_qty : 0; return `<div class="ent ${b.voided ? 'off' : ''}"><div class="row"><span class="w">${esc(b.item)}${b.qty ? ` ${b.qty} ${b.unit}` : ''}</span><b>${kes(b.amount_kes)}</b></div>
-    <div class="sub">${day(b.bought_on)} · ${b.place ? (b.place === 'shimoni' ? 'Shimoni' : 'Mombasa') + ' · ' : ''}${POT[b.pot]}${b.order_number ? ' ' + esc(b.order_number) : ''} ${b.paid_from ? ' · ' + PAY[b.paid_from] : ''}${b.mpesa_ref ? ' ' + esc(b.mpesa_ref) : ''} · ${esc(b.bought_by)}</div>
+    <div class="sub">${day(b.bought_on)} · ${b.place ? (b.pot === 'credit' ? '' : (b.place === 'shimoni' ? 'Shimoni' : 'Mombasa') + ' · ') : ''}${POT[b.pot]}${b.supplier ? ' from ' + esc(b.supplier) : ''}${b.order_number ? ' ' + esc(b.order_number) : ''} ${b.paid_from ? ' · ' + PAY[b.paid_from] : ''}${b.mpesa_ref ? ' ' + esc(b.mpesa_ref) : ''} · ${esc(b.bought_by)}</div>
     ${b.voided ? `<div class="sub">Removed: ${esc(b.void_reason)}</div>` : `<div class="sub">${b.status === 'on_the_way' ? 'On the way' : b.pot === 'stock' ? 'Taken from shop stock' + (b.amount_kes ? '' : ' <span class="bad">⚠ no cost price for this product</span>') : b.status === 'order' ? 'For the order' : b.place === 'mombasa' ? 'In shop stock' : `Received ${b.received_qty} ${b.unit}`}${gap > 0 ? ` <span class="bad">⚠ ${+gap.toFixed(2)} ${b.unit} missing</span>` : ''}</div><div class="btns">${b.pot === 'stock' ? '' : proofBtn(b)}<button type="button" class="small" data-rm="${b.id}">Remove</button></div>`}</div>`; }).join('') : '<div class="sub">No purchases yet.</div>';
   ui();
 }
@@ -89,6 +115,10 @@ $('add').addEventListener('submit', async e => {
     const d = await rpc('mfm_buy_from_stock', { p_client: client, p_order: $('order').value, p_product: s.id, p_qty: Number($('qty').value), p_by: picked('by') }); $('save').disabled = false;
     if(!d) return; client = newId(); D = d; $('qty').value = ''; draw(); msg(`Taken from shop stock for ${$('order').value}.`); return;
   }
+  if(pot === 'credit'){
+    $('save').disabled = true; const d = await rpc('mfm_buy_credit', { p_client: client, p_date: $('date').value, p_place: picked('place'), p_by: picked('by'), p_supplier: $('sup').value, p_amount: Math.round(Number($('amt').value)), p_product: prod().id, p_qty: Number($('qty').value) }); $('save').disabled = false;
+    if(!d) return; client = newId(); D = d; ['amt', 'qty'].forEach(i => $(i).value = ''); draw(); msg('Saved on credit.'); scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
   $('save').disabled = true; const id = client;
   const d = await rpc('mfm_buy_add', { p_client: id, p_kind: kind, p_date: $('date').value, p_place: fish ? picked('place') : null, p_pot: pot, p_from: picked('from'), p_by: picked('by'), p_amount: Math.round(Number($('amt').value)), p_ref: $('ref').value || null, p_product: p ? p.id : null, p_item: p ? null : $('item').value || null, p_qty: fish ? Number($('qty').value) : null, p_order: pot === 'prepay' ? $('order').value : null });
   if(!d){ $('save').disabled = false; return; }
@@ -99,6 +129,19 @@ $('way').addEventListener('submit', async e => { e.preventDefault(); const f = e
   if(q > b.qty * 1.1 && !confirm(`${b.qty} ${b.unit} was sent. Did ${q} ${b.unit} really arrive?`)) return;
   const d = await rpc('mfm_buy_receive', { p_id: b.id, p_qty: q }); if(d){ D = d; draw(); msg(q < b.qty ? `Received. ${+(b.qty - q).toFixed(2)} ${b.unit} is missing.` : 'Received. Shop stock is updated.'); } });
 $('list').addEventListener('click', async e => { const b = e.target.closest('[data-rm]'); if(!b) return; const why = prompt('Why remove this purchase? It is also taken out of Books, the fund and stock.'); if(why === null) return; const d = await rpc('mfm_buy_void', { p_id: Number(b.dataset.rm), p_reason: why }); if(d){ D = d; draw(); msg('Removed.'); } });
+$('owed').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pay]'), x = e.target.closest('[data-rmpay]');
+  if(b){ paying = D.credit.find(c => c.supplier === b.dataset.pay); payId = newId(); $('payTitle').textContent = `Pay ${paying.supplier} · you owe ${kes(paying.owed)}`; $('pdate').value = today(); $('pamt').value = ''; $('pref').value = ''; pproof.clear(); $('payf').classList.remove('hide'); payHint(); $('payf').scrollIntoView({ behavior: 'smooth' }); }
+  if(x){ const why = prompt('Why remove this payment? The debt goes back up and the money goes back to where it came from.'); if(why === null) return; const d = await rpc('mfm_credit_pay_void', { p_id: Number(x.dataset.rmpay), p_reason: why }); if(d){ D = d; draw(); msg('Removed.'); } }
+});
+const payHint = () => { const p = picked('ppot'); $('ppotHint').textContent = p === 'fund' ? `${kes(D.fund_left)} left in the fund.` : p === 'shop' ? `${kes(D.shop)} is the shop's own money.` : ''; };
+$('payf').addEventListener('change', payHint); $('payX').addEventListener('click', () => $('payf').classList.add('hide'));
+$('payf').addEventListener('submit', async e => {
+  e.preventDefault(); $('psave').disabled = true; const id = payId, name = paying.supplier;
+  const d = await rpc('mfm_credit_pay', { p_client: id, p_supplier: name, p_date: $('pdate').value, p_pot: picked('ppot'), p_from: picked('pfrom'), p_by: picked('pby'), p_amount: Math.round(Number($('pamt').value)), p_ref: $('pref').value || null });
+  if(!d){ $('psave').disabled = false; return; }
+  const ok = await pproof.save(id); $('psave').disabled = false; if(!ok) pproof.clear(); $('payf').classList.add('hide'); await load(); const left = D.credit.find(c => c.supplier === name)?.owed || 0; if(ok) msg(left > 0 ? `Saved. You still owe ${name} ${kes(left)}.` : `Saved. ${name} is fully paid.`);
+});
 proofs(load);
 run(async () => { $('date').value = today(); if(!await load()) return false; const q = new URLSearchParams(location.search); if(q.get('pot')) pick('pot', q.get('pot')); if(q.get('place')) pick('place', q.get('place')); if(q.get('order')){ $('order').value = q.get('order'); ui(); setTimeout(() => $('add').scrollIntoView(), 50); } return true; });
 </script>
