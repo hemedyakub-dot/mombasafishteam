@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money · Mombasafish</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#032A2E">
+<link rel="stylesheet" href="shopkit.css">
+</head>
+<body>
+<form id="login" class="hide"></form>
+<div id="app" class="hide">
+  <header><b>MONEY</b><button class="small" id="out" type="button">Sign out</button></header><nav class="tabs" aria-label="Shop pages"><a href="money.html" aria-current=page>Money</a><a href="buying.html">Buying</a><a href="investmentfund.html">Investment fund</a><a href="shop-admin.html">Shop Admin</a></nav>
+  <main>
+    <h2 style="margin-top:6px">Whose money is it?</h2>
+    <div id="pots"></div>
+    <h2>Where the money is</h2><div id="places"></div>
+    <h2>Move or pay out money</h2>
+    <form class="card" id="move">
+      <label for="kind" style="margin-top:0">What happened?</label><select id="kind" required></select>
+      <label id="l1">From</label><div class="pick" role="radiogroup" aria-labelledby="l1" data-name="mfrom"></div>
+      <div id="toBox"><label id="l2">To</label><div class="pick" role="radiogroup" aria-labelledby="l2" data-name="mto"></div></div>
+      <label for="amt">Amount (KES)</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" required>
+      <div class="two"><div><label for="fee">Charge (KES)</label><input id="fee" type="number" inputmode="numeric" min="0" step="1"></div><div><label for="date">Date</label><input id="date" type="date" required></div></div>
+      <label for="note">Note <span id="noteOpt"></span></label><input id="note" maxlength="200" autocomplete="off">
+      <div id="proof"></div>
+      <button class="go" id="save">Save</button>
+    </form>
+    <div class="card" id="moves" style="margin-top:12px"></div>
+    <h2>Last money in and out</h2><div class="card" id="recent"></div>
+    <section class="guide"><h2>How this works · Jinsi inavyofanya kazi</h2><div class="card"><ol style="margin:0;padding-left:20px">
+      <li>All money goes into one till, but it is not all ours. Customer prepayments buy that customer's fish only.<span class="sw">Pesa zote zinaingia till moja, lakini si zote zetu. Malipo ya mteja ni ya samaki wake tu.</span></li>
+      <li>Every evening, look at the till, bank and cash, and type the real balance.<span class="sw">Kila jioni, angalia till, benki na cash, kisha andika salio halisi.</span></li>
+      <li>If there is a gap, find it the same day: a sale not written, a purchase not written, or a charge.<span class="sw">Kukiwa na tofauti, itafute siku hiyo hiyo: mauzo, manunuzi au makato ambayo hayajaandikwa.</span></li>
+    </ol></div></section>
+  </main>
+</div>
+<div id="msg" class="hide" role="status" aria-live="polite"></div>
+<script type="module">
+import { $, PAY, esc, kes, today, day, newId, msg, picks, picked, rpc, run, proofBox, proofBtn, proofs } from './shopkit.js';
+let D = null, client = newId(); const counts = { mpesa: newId(), bank: newId(), cash: newId() };
+const KIND = { transfer:'Moved between till, bank and cash', profit:'Profit paid out', owner:'Taken by the owner', old_debt:'Old business debt paid' };
+$('kind').innerHTML = Object.entries(KIND).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); picks('mfrom', PAY); picks('mto', PAY);
+const proof = proofBox($('proof'), r => { if(r.amount) $('amt').value = r.amount; if(r.fee != null) $('fee').value = r.fee; if(r.date && r.date <= today()) $('date').value = r.date; });
+const load = async () => { const d = await rpc('mfm_money_view'); if(!d) return false; D = d; draw(); return true; };
+function ui(){ const tr = $('kind').value === 'transfer'; $('toBox').classList.toggle('hide', !tr); document.querySelectorAll('input[name=mto]').forEach(i => i.required = tr); $('note').required = !tr; $('noteOpt').textContent = tr ? '(optional)' : '(who was paid and why)'; }
+function draw(){
+  const p = D.pots, pot = (name, amt, note, warn) => `<div class="card pot ${warn ? 'late' : ''}"><div class="sub">${name}</div><div class="amt ${amt < 0 ? 'bad' : ''}">${kes(amt)}</div><div class="sub">${note}</div></div>`;
+  $('pots').innerHTML = pot('Customer prepayments', p.prepay, D.open_orders || D.refunds_owed ? `Do not touch: ${D.open_orders} paid order${D.open_orders === 1 ? '' : 's'} still to deliver${D.refunds_owed ? `, ${D.refunds_owed} refund${D.refunds_owed === 1 ? '' : 's'} to send` : ''}.` : 'No paid orders waiting.')
+    + pot('Shop', p.shop, p.shop < 0 ? '⚠ The shop has used more than it has. It is borrowing from the other pots.' : 'Shop sales and delivered orders, after costs. This is what the shop may use.', p.shop < 0)
+    + pot('Investment fund', p.fund, `Left of ${kes(D.fund_total)}. <a href="investmentfund.html">See the bar</a>`)
+    + (D.no_cost.length ? `<div class="card late"><b>⚠ ${D.no_cost.length} delivered order${D.no_cost.length === 1 ? ' has' : 's have'} no fish cost</b><div class="sub">${D.no_cost.map(esc).join(', ')}. Until it is added on <a href="buying.html?pot=prepay">Buying</a>, profit looks too high.</div></div>` : '');
+  $('places').innerHTML = D.places.map(x => { const c = x.count, gap = c && !c.settled ? c.counted - c.expected : 0;
+    return `<form class="card pot ${gap ? 'late' : ''}" data-loc="${x.loc}"><div class="row"><b>${x.loc === 'mpesa' ? 'Till 4515459' : PAY[x.loc]}</b><b>${c ? kes(x.expected) : ''}</b></div>
+      <div class="sub">${c ? `should be there now. Last counted ${day(c.at)}: ${kes(c.counted)}${gap ? '' : ' ✓'}` : 'Not opened yet. Type what is there now.'}</div>
+      ${gap ? `<div class="bad" style="margin-top:6px">⚠ ${kes(Math.abs(gap))} ${gap < 0 ? 'missing' : 'extra'} at that count.${D.owner ? ` <button type="button" class="small" data-settle="${c.id}">Explain and close</button>` : ''}</div>` : ''}
+      <label for="c_${x.loc}">Real balance now (KES)</label><div class="two"><input id="c_${x.loc}" type="number" inputmode="numeric" min="0" step="1" required><button>${c ? 'Check' : 'Open'}</button></div></form>`; }).join('');
+  $('moves').innerHTML = D.moves.length ? D.moves.map(m => `<div class="ent ${m.voided ? 'off' : ''}"><div class="row"><span class="w">${m.kind === 'transfer' ? `${PAY[m.from_loc]} to ${PAY[m.to_loc]}` : KIND[m.kind]}${m.note ? ': ' + esc(m.note) : ''}</span><b>${kes(m.amount_kes)}</b></div><div class="sub">${day(m.moved_on)}${m.voided ? ' · removed' : ''}</div>${m.voided ? '' : `<div class="btns">${proofBtn(m)}${D.owner ? `<button type="button" class="small" data-rm="${m.id}">Remove</button>` : ''}</div>`}</div>`).join('') : '<div class="sub">No money moved yet.</div>';
+  $('recent').innerHTML = D.recent.length ? D.recent.map(r => `<div class="cat"><div class="row"><span style="overflow-wrap:anywhere">${esc(r.what)}</span><b>${r.amount > 0 ? '+' : ''}${kes(r.amount)}</b></div><div class="sub">${day(r.on_date)} · ${PAY[r.loc]}</div></div>`).join('') : '<div class="sub">Nothing yet.</div>';
+  ui();
+}
+$('kind').addEventListener('change', ui);
+$('places').addEventListener('submit', async e => { e.preventDefault(); const f = e.target.closest('[data-loc]'), loc = f.dataset.loc, a = Math.round(Number(f.querySelector('input').value)); const first = !D.places.find(p => p.loc === loc).count;
+  const d = await rpc('mfm_money_count', { p_client: counts[loc], p_loc: loc, p_amount: a }); if(!d) return; counts[loc] = newId(); D = d; draw(); const c = D.places.find(p => p.loc === loc).count, gap = c.counted - c.expected; msg(first ? 'Opened.' : gap ? `${kes(Math.abs(gap))} ${gap < 0 ? 'missing' : 'extra'}. Look for it today.` : 'It matches.', !first && !!gap); });
+$('places').addEventListener('click', async e => { const b = e.target.closest('[data-settle]'); if(!b) return; const why = prompt('What was the difference? It goes into Books.'); if(why === null) return; const d = await rpc('mfm_money_settle', { p_count: Number(b.dataset.settle), p_reason: why }); if(d){ D = d; draw(); msg('Closed.'); } });
+$('move').addEventListener('submit', async e => { e.preventDefault(); $('save').disabled = true; const id = client, k = $('kind').value;
+  const d = await rpc('mfm_money_move', { p_client: id, p_date: $('date').value, p_kind: k, p_from: picked('mfrom'), p_to: k === 'transfer' ? picked('mto') : null, p_amount: Math.round(Number($('amt').value)), p_fee: Math.round(Number($('fee').value || 0)), p_note: $('note').value || null });
+  if(!d){ $('save').disabled = false; return; } client = newId(); const ok = await proof.save(id); $('save').disabled = false; if(!ok) proof.clear(); ['amt', 'fee', 'note'].forEach(i => $(i).value = ''); await load(); if(ok) msg('Saved.'); });
+$('moves').addEventListener('click', async e => { const b = e.target.closest('[data-rm]'); if(!b) return; const why = prompt('Why remove this?'); if(why === null) return; const d = await rpc('mfm_money_move_void', { p_id: Number(b.dataset.rm), p_reason: why }); if(d){ D = d; draw(); msg('Removed.'); } });
+proofs(load);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && D && !document.activeElement?.matches('input,select,textarea') && !document.querySelector('dialog[open]')) load(); });
+run(async () => { $('date').value = today(); return load(); });
+</script>
+</body>
+</html>

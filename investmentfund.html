@@ -7,58 +7,13 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#032A2E">
-<style>
-  :root{--abyss:#032A2E;--deep:#07474C;--foam:#7FD4C1;--catch:#FFB84D;--coral:#FF8A7A;--sand:#F2EDE3;--dim:#a9bbb8;--faint:rgba(242,237,227,.18);--mono:'IBM Plex Mono',ui-monospace,monospace}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--abyss);color:var(--sand);font:16px/1.45 Inter,system-ui,sans-serif;padding-bottom:50px}
-  .hide{display:none!important}
-  header{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--faint)}
-  header b{font-family:'Archivo Black',Impact,sans-serif;font-size:16px;font-weight:400}
-  main,#login{max-width:560px;margin:0 auto;padding:16px}
-  #login{margin-top:40px}
-  h1{font-size:22px;margin:0 0 6px} h2{font-size:17px;margin:30px 0 10px}
-  label{display:block;font-size:14px;color:var(--dim);margin:12px 0 5px}
-  input,select{width:100%;padding:12px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font:16px inherit;min-height:46px}
-  button{font:600 15px inherit;cursor:pointer;border-radius:8px;min-height:44px;padding:10px 14px;border:1px solid var(--faint);background:transparent;color:var(--sand)}
-  button.go{width:100%;margin-top:18px;background:var(--foam);color:var(--abyss);border:0;min-height:50px}
-  button:disabled{opacity:.55} button.small{min-height:44px;font-size:14px;color:var(--dim)}
-  :focus-visible{outline:3px solid var(--catch);outline-offset:2px}
-  a{color:var(--foam)}
-  .card{background:var(--deep);border:1px solid var(--faint);border-radius:12px;padding:16px}
-  .left{font-size:38px;font-weight:700;line-height:1.1} .sub{color:var(--dim);font-size:14px}
-  .bar{height:22px;border-radius:6px;background:rgba(127,212,193,.18);overflow:hidden;margin:16px 0 8px}
-  .bar i{display:block;height:100%;width:0;background:var(--foam);border-radius:0 4px 4px 0;transition:width .9s ease}
-  .ends{display:flex;justify-content:space-between;gap:10px;font-size:14px}
-  .state{margin-top:12px;font-size:15px}
-  .cat{padding:9px 0;border-bottom:1px solid var(--faint)} .cat:last-child{border:0}
-  .cat .bar{height:8px;border-radius:4px;margin:6px 0 0}
-  .row{display:flex;justify-content:space-between;gap:12px} .row b,.ends b{font-variant-numeric:tabular-nums;white-space:nowrap}
-  .ent{padding:12px 0;border-bottom:1px solid var(--faint)} .ent.off{color:var(--dim)} .ent.off b,.ent.off .w{text-decoration:line-through}
-  .ent .w{overflow-wrap:anywhere}
-  .pick{display:flex;gap:8px} .pick label{flex:1;margin:0;cursor:pointer}
-  .pick input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
-  .pick span{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--faint);border-radius:8px;color:var(--sand);font-size:15px}
-  .pick input:checked+span{background:rgba(127,212,193,.18);border-color:var(--foam);color:var(--foam);font-weight:700}
-  .pick input:focus-visible+span{outline:3px solid var(--catch);outline-offset:2px}
-  .check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--sand)} .check input{width:22px;min-height:22px;height:22px;flex:none}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .warn{border-color:var(--catch)} .guide li{margin:8px 0} .guide .sw{color:var(--dim);font-size:15px;display:block}
-  .acts{display:grid;gap:8px;margin-top:14px} .acts a{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--foam);border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;text-align:center;padding:8px}
-  #msg{position:fixed;left:12px;right:12px;bottom:14px;max-width:536px;margin:auto;padding:14px 16px;border-radius:10px;background:var(--foam);color:var(--abyss);font-weight:600;z-index:9}
-  #msg.err{background:var(--coral);color:#2a0a08}
-  @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
-</style>
+<link rel="stylesheet" href="shopkit.css">
 </head>
 <body>
-<form id="login" class="hide">
-  <h1>Investment Fund</h1><p class="sub">Sign in with the MombasaFish team login.</p>
-  <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
-  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
-  <button class="go" id="in">Sign in</button>
-</form>
+<form id="login" class="hide"></form>
 
 <div id="app" class="hide">
-  <header><b>INVESTMENT FUND</b><button class="small" id="out" type="button">Sign out</button></header>
+  <header><b>INVESTMENT FUND</b><button class="small" id="out" type="button">Sign out</button></header><nav class="tabs" aria-label="Shop pages"><a href="money.html">Money</a><a href="buying.html">Buying</a><a href="investmentfund.html" aria-current=page>Investment fund</a><a href="shop-admin.html">Shop Admin</a></nav>
   <main>
     <section class="card" aria-label="Fund status">
       <div class="sub">Left to spend</div>
@@ -79,17 +34,15 @@
     <h2>Add spending</h2>
     <form class="card" id="add">
       <label for="cat" style="margin-top:0">What was it for?</label><select id="cat" required></select>
-      <div id="stockBox" class="hide">
-        <label for="prod">Product</label><select id="prod"></select>
-        <div id="qtyBox"><label for="qty">How much was bought (<span id="unit">kg</span>)</label><input id="qty" type="number" inputmode="decimal" min="0" step="any">
-        <label class="check"><input type="checkbox" id="arrived"> It is at the shop now: add it to shop stock</label></div>
-      </div>
+      <div id="stockBox" class="hide" style="margin-top:12px"><a href="buying.html?pot=fund">Record fish and products on the Buying page</a><div class="sub">They show here by themselves.</div></div>
+      <div id="rest">
       <label for="amt">Amount (KES)</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" required>
-      <label for="what">Details <span id="opt"></span></label><input id="what" maxlength="200" placeholder="e.g. 20 foam boxes from Nairobi" autocomplete="off">
+      <label for="what">Details</label><input id="what" required maxlength="200" placeholder="e.g. 20 foam boxes from Nairobi" autocomplete="off">
       <label id="fl">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="fl" data-name="from"></div>
       <label id="bl">Who spent it</label><div class="pick" role="radiogroup" aria-labelledby="bl" data-name="by"></div>
-      <div class="two"><div><label for="date">Date</label><input id="date" type="date" required></div><div><label for="ref">M-Pesa code (optional)</label><input id="ref" maxlength="24" autocomplete="off"></div></div>
-      <button class="go" id="save">Save spending</button>
+      <div id="proof"></div>
+      <div class="two"><div><label for="date">Date</label><input id="date" type="date" required></div><div><label for="ref">M-Pesa code</label><input id="ref" maxlength="24" autocomplete="off"></div></div>
+      <button class="go" id="save">Save spending</button></div>
     </form>
 
     <h2>Where the money went</h2>
@@ -103,7 +56,8 @@
     <section id="guide" class="guide"><h2>How this works · Jinsi inavyofanya kazi</h2><div class="card"><ol style="margin:0;padding-left:20px">
       <li>This is the shop's investment money. Every shilling spent from it is written here the same day.<span class="sw">Hizi ni pesa za uwekezaji wa duka. Kila shilingi inayotumika iandikwe hapa siku hiyo hiyo.</span></li>
       <li>Choose what it was for, the amount, and save. The bar moves by itself.<span class="sw">Chagua matumizi, weka kiasi, kisha hifadhi. Mstari utasogea wenyewe.</span></li>
-      <li>For fish, choose the product and the kilos. Tick the box only when it is at the shop, so stock goes up once.<span class="sw">Kwa samaki, chagua aina na kilo. Weka tiki tu samaki wakiwa dukani, ili stoku iongezeke mara moja.</span></li>
+      <li>Fish and products are written on the Buying page, once. They show here by themselves.<span class="sw">Samaki na bidhaa ziandikwe kwenye page ya Buying, mara moja tu. Zitaonekana hapa zenyewe.</span></li>
+      <li>Add proof for every payment: paste the M-Pesa message or a screenshot.<span class="sw">Weka uthibitisho wa kila malipo: bandika ujumbe wa M-Pesa au picha.</span></li>
       <li>Do not write the same thing again in the Counter or Shop Admin. It goes to Books by itself.<span class="sw">Usiandike tena kwenye Counter au Shop Admin. Inaingia kwenye vitabu yenyewe.</span></li>
       <li>Daily costs paid from shop sales go in the Counter, not here.<span class="sw">Gharama za kila siku zinazolipwa na mauzo ya duka ziandikwe kwenye Counter, si hapa.</span></li>
       <li>If fund money passes through a personal M-Pesa, choose where it started, for example Bank, and add the M-Pesa code.<span class="sw">Pesa zikipitia M-Pesa ya mtu binafsi, chagua zilikotoka, mfano Bank, na uweke namba ya M-Pesa.</span></li>
@@ -116,32 +70,15 @@
 <div id="msg" class="hide" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const sb = createClient('https://tcpqbrchpxpshmqprbkv.supabase.co', 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA');
-const $ = id => document.getElementById(id);
+import { sb, $, PAY, esc, kes, today, day, msg, picks, picked, newId, rpc, run, proofBox, proofBtn, proofs } from './shopkit.js';
 const CATS = { stock:'Fish and products', equipment:'Shop setup and equipment', packaging:'Packaging and boxes', transport:'Transport', rent:'Rent', utilities:'Power, water and ice', wages:'Wages', marketing:'Marketing', old_debt:'Old business debts', other:'Other' };
-const PAY = { mpesa:'M-Pesa', bank:'Bank', cash:'Cash' };
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const kes = n => 'KES ' + Number(n || 0).toLocaleString('en-KE');
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone:'Africa/Nairobi' });
-const day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
-let F = null, clientId = crypto.randomUUID(), t;
-function msg(text, err){ const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; clearTimeout(t); t = setTimeout(() => m.className = 'hide', err ? 7000 : 4000); }
-function picks(name, opts){ document.querySelector(`[data-name="${name}"]`).innerHTML = Object.entries(opts).map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" required><span>${l}</span></label>`).join(''); }
-const picked = name => document.querySelector(`input[name="${name}"]:checked`)?.value || null;
+let F = null, clientId = newId();
 picks('rin', PAY); picks('from', PAY); picks('by', { Mohammed:'Mohammed', Hemed:'Hemed' });
+const proof = proofBox($('proof'), r => { if(r.amount) $('amt').value = r.amount; if(r.ref) $('ref').value = r.ref; if(r.date && r.date <= today()) $('date').value = r.date; });
 $('cat').innerHTML = '<option value="">Choose…</option>' + Object.entries(CATS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 
-async function call(fn, args){ const { data, error } = await sb.rpc(fn, args); if(error){ msg(error.message, true); return false; } F = data; draw(); return true; }
-async function boot(){
-  const { data:{ session } } = await sb.auth.getSession();
-  $('login').classList.toggle('hide', !!session); $('app').classList.add('hide');
-  if(!session) return;
-  const { data, error } = await sb.rpc('mfm_fund_view');
-  if(error){ msg(error.message, true); $('login').classList.remove('hide'); return; }
-  F = data; $('app').classList.remove('hide'); $('date').value = today(); draw();
-  if(location.hash === '#guide') $('guide').scrollIntoView();
-}
+async function call(fn, args){ const d = await rpc(fn, args); if(!d) return false; F = d; draw(); return true; }
+const load = () => call('mfm_fund_view');
 function draw(){
   const spent = Number(F.spent), left = F.total - spent, pct = spent / F.total * 100, live = F.entries.filter(e => !e.voided);
   $('left').textContent = kes(left); $('spent').textContent = kes(spent); $('total').textContent = kes(F.total);
@@ -158,23 +95,20 @@ function draw(){
     return `<div class="cat"><div class="row"><span>${CATS[k]}</span><b>${kes(s)}</b></div><div class="bar"><i style="width:${Math.min(100, p ? s / p * 100 : p === 0 ? (s ? 100 : 0) : s / max * 100)}%${over ? ';background:var(--coral)' : ''}"></i></div>${p != null ? `<div class="sub">${over ? `⚠ ${kes(s - p)} over the plan of ${kes(p)}` : `${kes(p - s)} left of the ${kes(p)} plan`}</div>` : ''}</div>`; }).join('') : '<div class="sub">Each part of the spending will show here.</div>';
   $('list').innerHTML = F.entries.length ? F.entries.map(e => `<div class="ent ${e.voided ? 'off' : ''}"><div class="row"><span class="w">${esc(e.what)}</span><b>${kes(e.amount)}</b></div>
     <div class="sub">${day(e.date)} · ${CATS[e.category]} · ${PAY[e.from]}${e.ref ? ' ' + esc(e.ref) : ''} · ${esc(e.by)}${e.stock_added && !e.voided ? ' · added to stock' : ''}</div>
-    ${e.voided ? `<div class="sub">Removed: ${esc(e.reason)}</div>` : `<button type="button" class="small" data-rm="${e.id}" aria-label="Remove ${esc(e.what)}">Remove</button>`}</div>`).join('') : '<div class="sub">No spending written yet.</div>';
-  const cur = $('prod').value;
-  $('prod').innerHTML = '<option value="">Something not on the list</option>' + F.products.map(p => `<option value="${p.id}">${esc(p.name)}${p.sw ? ' · ' + esc(p.sw) : ''}</option>`).join(''); $('prod').value = cur;
+    ${e.voided ? `<div class="sub">Removed: ${esc(e.reason)}</div>` : `<div class="btns">${proofBtn(e)}<button type="button" class="small" data-rm="${e.id}" aria-label="Remove ${esc(e.what)}">Remove</button></div>`}</div>`).join('') : '<div class="sub">No spending written yet.</div>';
   $('planBox').classList.toggle('hide', !F.owner);
   $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Habari Mohammed, hii ndiyo page ya pesa za uwekezaji wa duka. Kila matumizi yaandikwe hapa siku hiyo hiyo:\nhttps://mombasafishteam.netlify.app/investmentfund\n\nJumla: ${kes(F.total)}\nZimetumika: ${kes(spent)}\nZimebaki: ${kes(left)}\n\nMaelezo yako chini ya page.`);
   stockUi();
 }
-function stockUi(){ const s = $('cat').value === 'stock', p = s && F?.products.find(x => String(x.id) === $('prod').value);
-  $('stockBox').classList.toggle('hide', !s); $('qtyBox').classList.toggle('hide', !p); $('qty').required = !!p; $('what').required = !p; $('opt').textContent = p ? '(optional)' : ''; if(p) $('unit').textContent = p.unit; }
-$('cat').addEventListener('change', stockUi); $('prod').addEventListener('change', stockUi);
+function stockUi(){ const s = $('cat').value === 'stock'; $('stockBox').classList.toggle('hide', !s); $('rest').classList.toggle('hide', s); }
+$('cat').addEventListener('change', stockUi);
 $('add').addEventListener('submit', async e => {
-  e.preventDefault(); const pid = $('cat').value === 'stock' && $('prod').value ? Number($('prod').value) : null;
-  $('save').disabled = true;
-  const ok = await call('mfm_fund_add', { p_client: clientId, p_date: $('date').value, p_category: $('cat').value, p_amount: Math.round(Number($('amt').value)), p_what: $('what').value, p_from: picked('from'), p_by: picked('by'), p_ref: $('ref').value || null, p_product: pid, p_qty: pid ? Number($('qty').value) : null, p_arrived: !!pid && $('arrived').checked });
-  $('save').disabled = false; if(!ok) return;
-  clientId = crypto.randomUUID(); ['amt', 'what', 'qty', 'ref'].forEach(i => $(i).value = ''); $('arrived').checked = false;
-  msg(`Saved. ${kes(F.total - F.spent)} left.`); scrollTo({ top: 0, behavior: 'smooth' });
+  e.preventDefault(); if($('cat').value === 'stock') return;
+  $('save').disabled = true; const id = clientId;
+  const saved = await call('mfm_fund_add', { p_client: id, p_date: $('date').value, p_category: $('cat').value, p_amount: Math.round(Number($('amt').value)), p_what: $('what').value, p_from: picked('from'), p_by: picked('by'), p_ref: $('ref').value || null });
+  if(!saved){ $('save').disabled = false; return; }
+  clientId = newId(); const ok = await proof.save(id); $('save').disabled = false; if(!ok) proof.clear();
+  ['amt', 'what', 'ref'].forEach(i => $(i).value = ''); await load(); if(ok) msg(`Saved. ${kes(F.total - F.spent)} left.`); scrollTo({ top: 0, behavior: 'smooth' });
 });
 $('recv').addEventListener('submit', async e => { e.preventDefault(); if(await call('mfm_fund_receive', { p_date: $('rDate').value, p_in: picked('rin') })) msg('Recorded in Books.'); });
 $('list').addEventListener('click', async e => { const b = e.target.closest('[data-rm]'); if(!b) return;
@@ -185,10 +119,9 @@ const planVals = () => Object.fromEntries([...document.querySelectorAll('[data-p
 function planSum(){ const s = Object.values(planVals()).reduce((a, b) => a + b, 0); $('planSum').textContent = s > F.total ? `${kes(s - F.total)} more than the fund` : `Planned ${kes(s)}. Not planned: ${kes(F.total - s)}`; }
 $('planIn').addEventListener('input', planSum);
 $('plan').addEventListener('submit', async e => { e.preventDefault(); if(await call('mfm_fund_set_plan', { p_plan: planVals() })){ $('plan').classList.add('hide'); msg('Plan saved.'); } });
-$('login').addEventListener('submit', async e => { e.preventDefault(); $('in').disabled = true; const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value }); $('in').disabled = false; if(error) return msg(error.message, true); $('pw').value = ''; boot(); });
-$('out').addEventListener('click', async () => { await sb.auth.signOut(); boot(); });
-document.addEventListener('visibilitychange', async () => { if(!document.hidden && F && !document.activeElement?.matches('input,select')){ const { data } = await sb.rpc('mfm_fund_view'); if(data){ F = data; draw(); } } });
-boot();
+document.addEventListener('visibilitychange', () => { if(!document.hidden && F && !document.activeElement?.matches('input,select,textarea') && !document.querySelector('dialog[open]')) load(); });
+proofs(load);
+run(async () => { $('date').value = today(); if(!await load()) return false; if(location.hash === '#guide') setTimeout(() => $('guide').scrollIntoView(), 50); return true; });
 </script>
 </body>
 </html>
