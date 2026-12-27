@@ -33,8 +33,8 @@
   .htop{display:flex;justify-content:space-between;align-items:center}
   .htitle{font-family:'Archivo Black',sans-serif;font-size:15px;letter-spacing:.3px}
   .hstaff{font-size:11px;color:var(--dim);font-family:var(--mono)}
-  .pill{margin-top:9px;display:flex;gap:8px}
-  .stat{flex:1;background:var(--deep);border:1px solid var(--faint);border-radius:8px;padding:8px 10px;text-align:center}
+  .pill{margin-top:9px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px} .pill .stat{display:flex;flex-direction:column;justify-content:center} .pill .qbtn{min-height:34px;padding:4px 0!important;font-size:10px!important;letter-spacing:0;overflow-wrap:normal}
+  .stat{flex:1;min-width:0;background:var(--deep);border:1px solid var(--faint);border-radius:8px;padding:5px 3px;text-align:center}
   .stat b{display:block;font-size:17px;font-family:var(--mono);color:var(--foam)}
   .stat span{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
   /* ---------- product grid ---------- */
@@ -248,7 +248,6 @@
     <h3>Customer wants / waiting list</h3>
     <div class="sub" style="color:var(--dim);font-family:var(--mono);font-size:12px;margin-bottom:12px">Someone asked for something we don't have? Take their number — we'll call when it's in.</div>
 
-    <div id="wReady"></div>
 
     <div style="border:1px solid var(--faint);border-radius:10px;padding:12px;margin:10px 0">
       <label style="margin-top:0">Customer name (optional)</label>
@@ -260,7 +259,7 @@
         <option value="">— pick from our products —</option>
       </select>
       <input id="wOther" placeholder="…or type it (e.g. Barracuda, Seamoss)" style="width:100%;margin-top:8px;padding:11px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:15px;font-family:inherit">
-      <input id="wQty" placeholder="Qty wanted (optional, e.g. 2kg)" style="width:100%;margin-top:8px;padding:11px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:15px;font-family:inherit">
+      <input id="wQty" inputmode="decimal" placeholder="How many kilos? e.g. 2" style="width:100%;margin-top:8px;padding:11px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:15px;font-family:inherit">
       <button class="addbtn" id="wSave" style="margin-top:12px">Save request</button>
     </div>
 
@@ -377,6 +376,7 @@
 <script src="./catchtrace-qrcode.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { wantedList } from './wanted.js';
 const SUPABASE_URL = 'https://tcpqbrchpxpshmqprbkv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -691,22 +691,6 @@ async function voidSale(id){
 }
 
 /* ---------- wanted list ---------- */
-// Build a free wa.me link with a pre-filled Swahili-English message + Till number.
-// inStock=true → "it's in stock now"; false → "we're reaching out about your request".
-function waLink(phone, name, item, inStock){
-  let p = (phone||'').replace(/[^0-9]/g,'');
-  if(p.startsWith('0')) p = '254' + p.slice(1);
-  else if(p.startsWith('254')) {}
-  else if(p.startsWith('7') || p.startsWith('1')) p = '254' + p;
-  const greeting = name ? `Habari ${name}!` : 'Habari!';
-  const core = inStock
-    ? `Good news from Mombasafish — the ${item} you asked for is now in stock! Karibu ukachukue au tukuletee.`
-    : `Ni Mombasafish 🐟 — kuhusu ${item} uliyoiuliza. Tunaipata karibuni / tunaweza kukupangia. Karibu tuongee.`;
-  const msg = `${greeting} 🐟 ${core} Lipa kwa M-Pesa Till 4515459 (Hemed Yakub Hanzuan). `
-    + `Piga simu 0787 668 888 kuagiza. Asante! 🌊`;
-  return `https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
-}
-
 async function openWanted(){
   $('wProduct').innerHTML = '<option value="">— pick from our products —</option>' +
     products.map(p => `<option value="${p.id}">${p.name} (${p.sw_name||''})${(p.stock_qty>0)?'':' — OUT'}</option>`).join('');
@@ -734,49 +718,8 @@ async function saveWanted(){
     loadWanted(); refreshWantedBadge();
   }catch(e){ toast(e.message, true); }
 }
-async function loadWanted(){
-  try{
-    // ready-to-call (product back in stock) shown prominently at top
-    const { data: ready } = await sb.rpc('wanted_ready_to_call');
-    if(ready && ready.length){
-      $('wReady').innerHTML = `<div class="warn" style="margin-bottom:10px">📞 ${ready.length} customer${ready.length>1?'s':''} to reach — their item is back in stock!</div>` +
-        ready.map(r => `<div class="cItem" style="border:1px solid var(--catch);border-radius:8px;padding:9px;margin-bottom:6px;flex-wrap:wrap">
-          <div class="ci-n" style="width:100%;margin-bottom:6px">${r.customer_name||'Customer'} · ${r.phone}<small>wanted ${r.item_text} — ${r.product_name} now has ${r.stock_qty}</small></div>
-          <a href="${waLink(r.phone, r.customer_name, r.item_text, true)}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;text-decoration:none;border-radius:6px;padding:7px;font-family:var(--mono);font-size:11px;font-weight:700">💬 WhatsApp</a>
-          <a href="tel:${r.phone}" style="background:rgba(127,212,193,.15);border:1px solid var(--faint);color:var(--foam);text-decoration:none;border-radius:6px;padding:7px 11px;font-size:15px">📞</a>
-          <button data-wdone="${r.id}" style="background:var(--green);border:none;color:#04211f;border-radius:6px;padding:7px 9px;font-family:var(--mono);font-size:11px;cursor:pointer">Reached ✓</button>
-        </div>`).join('');
-    } else $('wReady').innerHTML = '';
-    // full waiting list
-    const { data, error } = await sb.rpc('wanted_list', { p_status: 'waiting' });
-    if(error) throw error;
-    const rows = (data || []);
-    if(!rows.length){ $('wList').innerHTML = '<div style="color:var(--dim);font-size:13px;font-family:var(--mono)">No one waiting right now</div>'; return; }
-    $('wList').innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--dim);margin:6px 0">WAITING LIST</div>' +
-      rows.map(r => `<div class="wentry" style="border:1px solid var(--faint);border-radius:9px;padding:10px;margin-bottom:7px">
-        <div class="ci-n" style="margin-bottom:8px">${r.customer_name||'Customer'} · ${r.phone}
-          <small>${r.item_text}${r.qty_wanted?` (${r.qty_wanted})`:''} ${r.in_stock_now?'· ✅ IN STOCK':(r.product_id?'· waiting':'· not in catalogue')}</small></div>
-        ${!r.product_id ? `<button data-wpromote="${r.id}" data-witem="${(r.item_text||'').replace(/"/g,'&quot;')}" style="width:100%;margin-bottom:6px;background:rgba(127,212,193,.15);border:1px dashed var(--foam);color:var(--foam);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">➕ Add "${r.item_text}" as a product</button>` : ''}
-        <div style="display:flex;gap:6px;margin-bottom:6px">
-          <a href="tel:${r.phone}" style="flex:0 0 auto;background:rgba(127,212,193,.12);border:1px solid var(--faint);color:var(--foam);border-radius:7px;padding:7px 12px;text-decoration:none;font-size:15px">📞</a>
-          <a href="${waLink(r.phone, r.customer_name, r.item_text, r.in_stock_now)}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;text-decoration:none;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700">💬 WhatsApp</a>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button data-wfulfil="${r.id}" style="flex:1;background:var(--green);border:none;color:#04211f;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer">✓ Delivered</button>
-          <button data-wfollow="${r.id}" style="flex:1;background:rgba(255,184,77,.18);border:1px solid var(--catch);color:var(--catch);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">↻ Follow up</button>
-          <button data-wcancel="${r.id}" style="background:transparent;border:1px solid var(--faint);color:var(--dim);border-radius:7px;padding:8px 10px;font-family:var(--mono);font-size:11px;cursor:pointer">Not now</button>
-        </div></div>`).join('');
-  }catch(e){ $('wList').innerHTML = `<div style="color:var(--coral);font-size:13px">${e.message}</div>`; }
-}
-async function wantedAction(id, status){
-  const { error } = await sb.rpc('set_wanted_status', { p_id:id, p_status:status, p_staff:staffName });
-  if(error){ toast(error.message, true); return; }
-  const msg = status==='fulfilled' ? '✓ Delivered — nice one'
-            : status==='follow_up' ? '↻ Marked for follow-up — stays on list'
-            : 'Moved off active list (kept in records)';
-  toast(msg);
-  loadWanted(); refreshWantedBadge();
-}
+let loadWantedList = null;
+const loadWanted = () => (loadWantedList ??= wantedList($('wList'), { sb, toast, canAdd: true, onAdd: openPromote, onChange: refreshWantedBadge }))();
 async function refreshWantedBadge(){
   try{
     const { data } = await sb.rpc('wanted_counts');
@@ -1053,23 +996,6 @@ $('slist').addEventListener('click', e => {
 $('addWanted').addEventListener('click', openWanted);
 $('wClose').addEventListener('click', ()=> $('wantmodal').classList.remove('show'));
 $('wSave').addEventListener('click', saveWanted);
-$('wReady').addEventListener('click', e => {
-  const done = e.target.closest('[data-wdone]');
-  if(done) wantedAction(Number(done.dataset.wdone), 'fulfilled');
-});
-$('wList').addEventListener('click', e => {
-  const promote = e.target.closest('[data-wpromote]');
-  if(promote){ openPromote(Number(promote.dataset.wpromote), promote.dataset.witem); return; }
-  const fulfil = e.target.closest('[data-wfulfil]');
-  if(fulfil){ wantedAction(Number(fulfil.dataset.wfulfil), 'fulfilled'); return; }
-  const follow = e.target.closest('[data-wfollow]');
-  if(follow){ wantedAction(Number(follow.dataset.wfollow), 'follow_up'); return; }
-  const cancel = e.target.closest('[data-wcancel]');
-  if(cancel){
-    if(confirm('Mark this request as no longer wanted?\n\nIt stays in your records — not deleted — but leaves the active list.'))
-      wantedAction(Number(cancel.dataset.wcancel), 'cancelled');
-  }
-});
 // promote modal
 $('pSave').addEventListener('click', savePromote);
 $('pCancel').addEventListener('click', ()=> $('pmodal').classList.remove('show'));

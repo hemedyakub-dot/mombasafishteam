@@ -126,7 +126,7 @@
     <h2>Sales history <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· last 14 days</span></h2>
     <div id="history"><div style="color:var(--dim);font-size:13px;font-family:var(--mono)">Loading…</div></div>
 
-    <h2>Wanted list <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· customers waiting for stock</span></h2>
+    <h2>Wanted list <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· grouped by item</span></h2>
     <div id="wantedAdmin"><div style="color:var(--dim);font-size:13px;font-family:var(--mono)">Loading…</div></div>
 
     <h2>Stock reconciliation <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· today · gaps = investigate</span></h2>
@@ -241,6 +241,7 @@
 
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { wantedList } from './wanted.js';
 const SUPABASE_URL = 'https://tcpqbrchpxpshmqprbkv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -272,65 +273,11 @@ async function showApp(session){
     return;
   }
   $('login').classList.add('hide'); $('denied').classList.add('hide'); $('app').classList.remove('hide');
+  loadWantedAdmin = wantedList($('wantedAdmin'), { sb, toast, canAdd: canEdit, onAdd: openAdminPromote });
   await loadArrivals(); await loadProducts(); await loadSummary(); await loadHistory(); await loadExpenses(); await loadDiscounts(); await loadRecon(); await loadWantedAdmin(); await loadTraced();
 }
 
-function waLink(phone, name, item, inStock){
-  let p = (phone||'').replace(/[^0-9]/g,'');
-  if(p.startsWith('0')) p = '254' + p.slice(1);
-  else if(p.startsWith('254')) {}
-  else if(p.startsWith('7') || p.startsWith('1')) p = '254' + p;
-  const greeting = name ? `Habari ${name}!` : 'Habari!';
-  const core = inStock
-    ? `Good news from Mombasafish — the ${item} you asked for is now in stock! Karibu ukachukue au tukuletee.`
-    : `Ni Mombasafish 🐟 — kuhusu ${item} uliyoiuliza. Tunaipata karibuni / tunaweza kukupangia. Karibu tuongee.`;
-  const msg = `${greeting} 🐟 ${core} Lipa kwa M-Pesa Till 4515459 (Hemed Yakub Hanzuan). `
-    + `Piga simu 0787 668 888 kuagiza. Asante! 🌊`;
-  return `https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
-}
-async function loadWantedAdmin(){
-  try{
-    const { data: ready } = await sb.rpc('wanted_ready_to_call');
-    const { data, error } = await sb.rpc('wanted_list', { p_status: 'waiting' });
-    if(error) throw error;
-    const rows = data || [];
-    let html = '';
-    if(ready && ready.length){
-      html += `<div class="warn" style="margin-bottom:8px">📞 ${ready.length} to reach — item back in stock!</div>` +
-        ready.map(r => `<div class="wentry" style="border:1px solid var(--catch);border-radius:9px;padding:11px;margin-bottom:7px">
-          <div style="margin-bottom:8px"><b>${r.customer_name||'Customer'} · ${r.phone}</b>
-            <div style="color:var(--dim);font-size:12px;font-family:var(--mono)">wanted ${r.item_text} · ${r.product_name} now has ${r.stock_qty}</div></div>
-          <div style="display:flex;gap:6px">
-            <a href="${waLink(r.phone, r.customer_name, r.item_text, true)}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;text-decoration:none;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700">💬 WhatsApp</a>
-            <a href="tel:${r.phone}" style="background:rgba(127,212,193,.12);border:1px solid var(--faint);color:var(--foam);border-radius:7px;padding:8px 11px;text-decoration:none;font-size:15px">📞</a>
-            <button data-afulfil="${r.id}" style="flex:1;background:var(--green);border:none;color:#04211f;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer">Reached ✓</button>
-          </div></div>`).join('');
-    }
-    if(!rows.length && (!ready || !ready.length)){
-      $('wantedAdmin').innerHTML = '<div style="color:var(--dim);font-size:13px;font-family:var(--mono)">No one waiting</div>'; return;
-    }
-    html += rows.filter(r=>!r.in_stock_now).map(r => `<div class="wentry" style="border:1px solid var(--faint);border-radius:9px;padding:11px;margin-bottom:7px">
-      <div style="margin-bottom:8px"><b>${r.customer_name||'Customer'} · ${r.phone}</b>
-        <div style="color:var(--dim);font-size:12px;font-family:var(--mono)">${r.item_text}${r.qty_wanted?` (${r.qty_wanted})`:''} · ${r.product_id?'waiting':'not in catalogue'} · since ${new Date(r.created_at).toLocaleDateString('en-KE')}</div></div>
-      ${canEdit && !r.product_id ? `<button data-apromote="${r.id}" data-aitem="${(r.item_text||'').replace(/"/g,'&quot;')}" style="width:100%;margin-bottom:6px;background:rgba(127,212,193,.15);border:1px dashed var(--foam);color:var(--foam);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">➕ Add "${r.item_text}" as a product</button>` : ''}
-      <div style="display:flex;gap:6px;margin-bottom:6px">
-        <a href="tel:${r.phone}" style="flex:0 0 auto;background:rgba(127,212,193,.12);border:1px solid var(--faint);color:var(--foam);border-radius:7px;padding:7px 12px;text-decoration:none;font-size:15px">📞</a>
-        <a href="${waLink(r.phone, r.customer_name, r.item_text, r.in_stock_now)}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;text-decoration:none;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700">💬 WhatsApp</a>
-      </div>
-      <div style="display:flex;gap:6px">
-        <button data-afulfil="${r.id}" style="flex:1;background:var(--green);border:none;color:#04211f;border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer">✓ Delivered</button>
-        <button data-afollow="${r.id}" style="flex:1;background:rgba(255,184,77,.18);border:1px solid var(--catch);color:var(--catch);border-radius:7px;padding:8px;font-family:var(--mono);font-size:11px;cursor:pointer">↻ Follow up</button>
-        <button data-acancel="${r.id}" style="background:transparent;border:1px solid var(--faint);color:var(--dim);border-radius:7px;padding:8px 10px;font-family:var(--mono);font-size:11px;cursor:pointer">Not now</button>
-      </div></div>`).join('');
-    $('wantedAdmin').innerHTML = html;
-  }catch(e){ $('wantedAdmin').innerHTML = `<div style="color:var(--coral);font-size:13px">${e.message}</div>`; }
-}
-async function wantedAdminAction(id, status){
-  const { error } = await sb.rpc('set_wanted_status', { p_id:id, p_status:status, p_staff:'owner' });
-  if(error){ toast(error.message, true); return; }
-  toast(status==='fulfilled'?'✓ Delivered':status==='follow_up'?'↻ Follow-up noted':'Moved off list (kept in records)');
-  loadWantedAdmin();
-}
+let loadWantedAdmin = async () => {};
 let aPromoteId=null, aPromoteItem='', aUnit='kg';
 function openAdminPromote(id, item){
   aPromoteId=id; aUnit='kg';
@@ -835,20 +782,7 @@ $('tScan').addEventListener('click', startScan);
 $('tSave').addEventListener('click', saveTraced);
 $('tCancel').addEventListener('click', ()=> { stopScan(); $('tmodal').classList.remove('show'); });
 
-// wanted-list actions (admin)
-$('wantedAdmin').addEventListener('click', e => {
-  const promote = e.target.closest('[data-apromote]');
-  if(promote){ openAdminPromote(Number(promote.dataset.apromote), promote.dataset.aitem); return; }
-  const fulfil = e.target.closest('[data-afulfil]');
-  if(fulfil){ wantedAdminAction(Number(fulfil.dataset.afulfil), 'fulfilled'); return; }
-  const follow = e.target.closest('[data-afollow]');
-  if(follow){ wantedAdminAction(Number(follow.dataset.afollow), 'follow_up'); return; }
-  const cancel = e.target.closest('[data-acancel]');
-  if(cancel){
-    if(confirm('Mark this request as no longer wanted?\n\nIt stays in your records — not deleted — but leaves the active list.'))
-      wantedAdminAction(Number(cancel.dataset.acancel), 'cancelled');
-  }
-});
+// wanted list: wanted.js
 $('apSave').addEventListener('click', saveAdminPromote);
 $('apCancel').addEventListener('click', ()=> $('apmodal').classList.remove('show'));
 document.querySelectorAll('#apUnit .tbtn').forEach(b => b.addEventListener('click', ()=>{
