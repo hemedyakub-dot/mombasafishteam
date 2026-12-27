@@ -37,7 +37,7 @@
       <div id="placeBox"><label id="l3">Bought in</label><div class="pick" role="radiogroup" aria-labelledby="l3" data-name="place"></div><div class="sub" id="placeHint" style="margin-top:6px"></div></div>
       <div id="fishBox"><label for="prod">Product</label><select id="prod"></select><div class="sub" id="stockHint" style="margin-top:6px"></div>
         <div id="itemBox" class="hide"><label for="item">What was bought</label><input id="item" maxlength="120" autocomplete="off"></div>
-        <label for="qty">How much (<span id="unit">kg</span>)</label><input id="qty" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="two"><div><label for="qty">How much (<span id="unit">kg</span>)</label><input id="qty" type="number" inputmode="decimal" min="0" step="any"></div><div id="priceBox"><label for="price">Price per <span id="unit2">kg</span> (KES)</label><input id="price" type="number" inputmode="decimal" min="0" step="any"></div></div></div>
       <div id="payBox"><label for="amt" id="amtL">Total paid (KES)</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" required><div class="sub" id="per" style="margin-top:6px"></div>
       <div id="fromBox"><label id="l4">Paid from</label><div class="pick" role="radiogroup" aria-labelledby="l4" data-name="from"></div></div>
       </div><label id="l5">Who did it</label><div class="pick" role="radiogroup" aria-labelledby="l5" data-name="by"></div>
@@ -66,10 +66,15 @@ picks('pot', SHORT); picks('kind', { fish:'Fish', transport:'Transport', box:'Bo
 picks('ppot', { shop:'Shop money', fund:'Fund' }); picks('pfrom', PAY); picks('pby', { Hemed:'Hemed', Mohammed:'Mohammed' });
 let paying = null, payId = newId();
 const pproof = proofBox($('pproof'), r => { if(r.amount) $('pamt').value = r.amount; if(r.ref) $('pref').value = r.ref; if(r.date && r.date <= today()) $('pdate').value = r.date; });
-const proof = proofBox($('proof'), r => { if(r.amount) $('amt').value = r.amount; if(r.ref) $('ref').value = r.ref; if(r.date && r.date <= today()) $('date').value = r.date; per(); });
+const proof = proofBox($('proof'), r => { if(r.amount){ $('amt').value = r.amount; lead = 'amt'; } if(r.ref) $('ref').value = r.ref; if(r.date && r.date <= today()) $('date').value = r.date; per(); });
 const load = async () => { const d = await rpc('mfm_buy_view'); if(!d) return false; D = d; draw(); return true; };
 const prod = () => D?.products.find(p => String(p.id) === $('prod').value);
-function per(){ const q = Number($('qty').value), a = Number($('amt').value); $('per').textContent = q > 0 && a > 0 && !$('fishBox').classList.contains('hide') ? `${kes(a / q)} per ${$('unit').textContent}` : ''; }
+let lead = 'amt';   // the box typed in last (price or total); the other one is worked out from it
+function per(){
+  const q = Number($('qty').value), on = q > 0 && !$('fishBox').classList.contains('hide') && !$('priceBox').classList.contains('hide'), a = Number($('amt').value), p = Number($('price').value);
+  if(on && lead === 'price') $('amt').value = p > 0 ? Math.round(p * q) : ''; else if(on) $('price').value = a > 0 ? +(a / q).toFixed(2) : '';
+  const t = Number($('amt').value); $('per').textContent = on && t > 0 ? `${q} ${$('unit').textContent} × KES ${Number($('price').value).toLocaleString('en-KE')} = ${kes(t)}` : '';
+}
 let jarsShown = null;
 function ui(){
   // jars are packed in the shop, never bought: they show only when taking from shop stock
@@ -82,7 +87,7 @@ function ui(){
   $('stockHint').textContent = st && p ? `${p.stock} ${p.unit} in the shop now.` : ''; $('save').textContent = st ? 'Take from shop stock' : cr ? 'Save on credit' : 'Save purchase';
   document.querySelectorAll('input[name=kind]').forEach(i => i.required = pre);
   $('placeBox').classList.toggle('hide', !fish || st); $('fishBox').classList.toggle('hide', !fish); document.querySelectorAll('input[name=place]').forEach(i => i.required = fish && !st);
-  $('prod').required = fish && !pre; $('qty').required = fish; $('itemBox').classList.toggle('hide', !pre || !!p); $('item').required = pre && fish && !p; $('unit').textContent = p ? p.unit : 'kg';
+  $('prod').required = fish && !pre; $('qty').required = fish; $('itemBox').classList.toggle('hide', !pre || !!p); $('item').required = pre && fish && !p; $('unit').textContent = $('unit2').textContent = p ? p.unit : 'kg'; $('priceBox').classList.toggle('hide', st);
   $('potHint').textContent = !D ? '' : pot === 'fund' ? `${kes(D.fund_left)} left in the fund.` : pot === 'shop' ? `${kes(D.shop)} is the shop's own money.` : pre ? 'This is the customer\'s money. It goes on their order only.' : st ? 'The kilos leave shop stock and the order carries their cost. No money moves.' : cr ? 'You take the goods now and pay later. No money leaves the till today.' : '';
   $('placeHint').textContent = pre ? 'It goes to the customer, not into shop stock.' : place === 'shimoni' ? 'It joins shop stock when it is received in Mombasa.' : place === 'mombasa' ? 'It joins shop stock now.' : '';
   const o = D?.orders.find(x => x.no === $('order').value); $('orderHint').textContent = o ? `${o.items} · paid ${kes(o.paid)}, spent ${kes(o.spent)}, left ${kes(o.paid - o.spent)}` : ''; per();
@@ -103,11 +108,11 @@ function draw(){
     <label for="r${b.id}">How much arrived (${b.unit})</label><div class="two"><input id="r${b.id}" type="number" inputmode="decimal" min="0" step="any" required><button class="go" style="margin:0">Received</button></div></form>`).join('') : '<div class="sub">Nothing on the way.</div>';
   $('orders').innerHTML = D.orders.length ? D.orders.map(o => `<div class="cat"><div class="row"><span>${esc(o.no)} · ${esc(o.name)}</span><b class="${o.paid < o.spent ? 'bad' : ''}">${kes(o.paid - o.spent)}</b></div><div class="sub">Paid ${kes(o.paid)} · spent ${kes(o.spent)}${o.stage === 4 ? ' · delivered' : ''}${o.paid < o.spent ? ' · ⚠ costs more than was paid' : ''}</div></div>`).join('') : '<div class="sub">Paid orders from Dispatch show here with what is left after their costs.</div>';
   $('list').innerHTML = D.buys.length ? D.buys.map(b => { const gap = b.received_qty != null ? b.qty - b.received_qty : 0; return `<div class="ent ${b.voided ? 'off' : ''}"><div class="row"><span class="w">${esc(b.item)}${b.qty ? ` ${b.qty} ${b.unit}` : ''}</span><b>${kes(b.amount_kes)}</b></div>
-    <div class="sub">${day(b.bought_on)} · ${b.place ? (b.pot === 'credit' ? '' : (b.place === 'shimoni' ? 'Shimoni' : 'Mombasa') + ' · ') : ''}${POT[b.pot]}${b.supplier ? ' from ' + esc(b.supplier) : ''}${b.order_number ? ' ' + esc(b.order_number) : ''} ${b.paid_from ? ' · ' + PAY[b.paid_from] : ''}${b.mpesa_ref ? ' ' + esc(b.mpesa_ref) : ''} · ${esc(b.bought_by)}</div>
+    <div class="sub">${day(b.bought_on)} · ${b.place ? (b.pot === 'credit' ? '' : (b.place === 'shimoni' ? 'Shimoni' : 'Mombasa') + ' · ') : ''}${POT[b.pot]}${b.supplier ? ' from ' + esc(b.supplier) : ''}${b.order_number ? ' ' + esc(b.order_number) : ''} ${b.paid_from ? ' · ' + PAY[b.paid_from] : ''}${b.mpesa_ref ? ' ' + esc(b.mpesa_ref) : ''} · ${esc(b.bought_by)}${b.qty > 0 && b.amount_kes > 0 ? ` · <b>${kes(b.amount_kes / b.qty)} per ${b.unit}</b>` : ''}</div>
     ${b.voided ? `<div class="sub">Removed: ${esc(b.void_reason)}</div>` : `<div class="sub">${b.status === 'on_the_way' ? 'On the way' : b.pot === 'stock' ? 'Taken from shop stock' + (b.amount_kes ? '' : ' <span class="bad">⚠ no cost price for this product</span>') : b.status === 'order' ? 'For the order' : b.place === 'mombasa' ? 'In shop stock' : `Received ${b.received_qty} ${b.unit}`}${gap > 0 ? ` <span class="bad">⚠ ${+gap.toFixed(2)} ${b.unit} missing</span>` : ''}</div><div class="btns">${b.pot === 'stock' ? '' : proofBtn(b)}<button type="button" class="small" data-rm="${b.id}">Remove</button></div>`}</div>`; }).join('') : '<div class="sub">No purchases yet.</div>';
   ui();
 }
-document.querySelector('#add').addEventListener('change', ui); ['qty', 'amt'].forEach(i => $(i).addEventListener('input', per));
+document.querySelector('#add').addEventListener('change', ui); ['qty', 'amt', 'price'].forEach(i => $(i).addEventListener('input', () => { if(i !== 'qty') lead = i; per(); }));
 $('add').addEventListener('submit', async e => {
   e.preventDefault(); const pot = picked('pot'), kind = pot === 'prepay' ? picked('kind') : 'fish', fish = kind === 'fish', p = fish ? prod() : null;
   if(pot === 'stock'){
@@ -117,13 +122,13 @@ $('add').addEventListener('submit', async e => {
   }
   if(pot === 'credit'){
     $('save').disabled = true; const d = await rpc('mfm_buy_credit', { p_client: client, p_date: $('date').value, p_place: picked('place'), p_by: picked('by'), p_supplier: $('sup').value, p_amount: Math.round(Number($('amt').value)), p_product: prod().id, p_qty: Number($('qty').value) }); $('save').disabled = false;
-    if(!d) return; client = newId(); D = d; ['amt', 'qty'].forEach(i => $(i).value = ''); draw(); msg('Saved on credit.'); scrollTo({ top: 0, behavior: 'smooth' }); return;
+    if(!d) return; client = newId(); D = d; ['amt', 'qty', 'price'].forEach(i => $(i).value = ''); draw(); msg('Saved on credit.'); scrollTo({ top: 0, behavior: 'smooth' }); return;
   }
   $('save').disabled = true; const id = client;
   const d = await rpc('mfm_buy_add', { p_client: id, p_kind: kind, p_date: $('date').value, p_place: fish ? picked('place') : null, p_pot: pot, p_from: picked('from'), p_by: picked('by'), p_amount: Math.round(Number($('amt').value)), p_ref: $('ref').value || null, p_product: p ? p.id : null, p_item: p ? null : $('item').value || null, p_qty: fish ? Number($('qty').value) : null, p_order: pot === 'prepay' ? $('order').value : null });
   if(!d){ $('save').disabled = false; return; }
   client = newId(); D = d; const ok = await proof.save(id); $('save').disabled = false;
-  if(!ok) proof.clear(); ['amt', 'qty', 'ref', 'item'].forEach(i => $(i).value = ''); await load(); if(ok) msg('Saved.'); scrollTo({ top: 0, behavior: 'smooth' });
+  if(!ok) proof.clear(); ['amt', 'qty', 'price', 'ref', 'item'].forEach(i => $(i).value = ''); await load(); if(ok) msg('Saved.'); scrollTo({ top: 0, behavior: 'smooth' });
 });
 $('way').addEventListener('submit', async e => { e.preventDefault(); const f = e.target.closest('[data-rec]'), b = D.buys.find(x => String(x.id) === f.dataset.rec), q = Number(f.querySelector('input').value);
   if(q > b.qty * 1.1 && !confirm(`${b.qty} ${b.unit} was sent. Did ${q} ${b.unit} really arrive?`)) return;
