@@ -110,6 +110,11 @@
     <button class="hexit" id="signout">EXIT</button>
   </header>
   <div class="wrap">
+    <h2>Receiving stock</h2>
+    <div class="toggle" id="arrTabs" role="tablist" aria-label="Receiving stock"><button class="tbtn on" role="tab" aria-selected="true" data-arr="todo">To receive</button><button class="tbtn" role="tab" aria-selected="false" data-arr="from">Where it came from</button></div>
+    <div id="arrTodo" role="tabpanel" style="margin-top:10px"></div>
+    <div id="arrFrom" role="tabpanel" class="hide" style="margin-top:10px"></div>
+
     <h2>Today's counter sales</h2>
     <div class="summary">
       <div class="scard"><b id="sTotal">0</b><span>Total KES</span></div>
@@ -133,8 +138,8 @@
     <h2>Today's expenses <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· logged by staff</span></h2>
     <div id="expenses"><div style="color:var(--dim);font-size:13px;font-family:var(--mono)">Loading…</div></div>
 
-    <h2>Fish arriving or bought</h2>
-    <div class="linkbar" style="padding:4px 0 0;text-align:left;line-height:2.4;font-size:14px"><a href="./shimoni-store.html">→ Receive fish from Shimoni</a><br><a href="./buying.html?pot=shop&place=mombasa">→ Bought in Mombasa</a><br><a href="./password.html">→ Change my password</a></div>
+    <h2>Buying and store</h2>
+    <div class="linkbar" style="padding:4px 0 0;text-align:left;line-height:2.4;font-size:14px"><a href="./shimoni-store.html">→ Shimoni store</a><br><a href="./buying.html?pot=shop&place=mombasa">→ Bought in Mombasa</a><br><a href="./password.html">→ Change my password</a></div>
     <h2>Products &amp; stock</h2>
     <div style="color:var(--dim);font-size:13px;margin-bottom:8px">Use ＋ only for a first count or stock with no cost. Fish that was bought goes through Buying, or it counts twice.</div>
     <div id="plist"></div>
@@ -267,7 +272,7 @@ async function showApp(session){
     return;
   }
   $('login').classList.add('hide'); $('denied').classList.add('hide'); $('app').classList.remove('hide');
-  await loadProducts(); await loadSummary(); await loadHistory(); await loadExpenses(); await loadDiscounts(); await loadRecon(); await loadWantedAdmin(); await loadTraced();
+  await loadArrivals(); await loadProducts(); await loadSummary(); await loadHistory(); await loadExpenses(); await loadDiscounts(); await loadRecon(); await loadWantedAdmin(); await loadTraced();
 }
 
 function waLink(phone, name, item, inStock){
@@ -470,10 +475,45 @@ async function loadSummary(){
   }catch(e){ /* summary is non-critical */ }
 }
 
+/* ---------- receiving stock: what is on its way from Shimoni, and where every entry came from ---------- */
+let arrWay = [], arrStore = [], arrLog = [], arrTab = 'todo';
+const hesc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = x => +Number(x).toFixed(2);
+const dstr = d => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-GB', { day:'numeric', month:'short', timeZone:'Africa/Nairobi' });
+const SRC = { shimoni:['From Shimoni','var(--foam)'], mombasa:['Bought in Mombasa','var(--catch)'], trace:['With a CatchTrace code','var(--green)'], packed:['Packed in the shop','var(--dim)'], hand:['Added by hand (＋)','var(--coral)'] };
+async function loadArrivals(){
+  const [w, l] = await Promise.all([sb.rpc('mfm_store_view'), sb.rpc('mfm_shop_arrivals', { p_days: 30 })]);
+  if(w.error || l.error){ $('arrTodo').innerHTML = `<div style="color:var(--coral);font-size:13px">${hesc((w.error || l.error).message)}</div>`; return; }
+  arrWay = w.data?.way || []; arrStore = w.data?.store || []; arrLog = Array.isArray(l.data) ? l.data : []; drawArrivals();
+}
+function drawArrivals(){
+  const none = t => `<div style="color:var(--dim);font-size:14px">${t}</div>`;
+  document.querySelectorAll('[data-arr]').forEach(b => { const on = b.dataset.arr === arrTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if(b.dataset.arr === 'todo') b.textContent = 'To receive' + (arrWay.length ? ` (${arrWay.length})` : ''); });
+  $('arrTodo').classList.toggle('hide', arrTab !== 'todo'); $('arrFrom').classList.toggle('hide', arrTab !== 'from');
+  $('arrTodo').innerHTML = arrWay.length ? arrWay.map(w => `<form class="prow" data-got="${w.id}" style="display:block;border-color:var(--foam)"><div class="n" style="font-weight:600">${hesc(w.name)} · ${num(w.qty)} ${w.unit} sent</div>
+      <div style="font-size:13px;color:var(--foam);margin-top:3px">From Shimoni · ${dstr(w.on)} · by ${hesc(w.by)}</div>${w.note ? `<div style="font-size:13px;color:var(--dim)">${hesc(w.note)}</div>` : ''}
+      <label for="g${w.id}">Weigh it. How much arrived? (${w.unit})</label><div class="row2"><div><input id="g${w.id}" type="number" inputmode="decimal" min="0" step="any" required></div><div><button class="savebtn" style="margin:0;padding:13px">Received</button></div></div></form>`).join('')
+    : none('Nothing is on its way from Shimoni. If fish has arrived, ask Hemed to tap Send on the Shimoni store page. Do not add it with ＋.');
+  $('arrFrom').innerHTML = arrLog.length ? arrLog.map(a => { const [t, c] = SRC[a.source], gap = a.sent != null ? num(a.sent - a.qty) : 0; return `<div class="prow" style="border-left:4px solid ${c}"><div class="pinfo"><div class="n">${hesc(a.name)}</div><div style="font-size:13px;color:${c};margin-top:2px">${t}${a.supplier ? ', ' + hesc(a.supplier) : ''}</div>
+      <div style="font-size:12px;color:var(--dim);margin-top:2px">${a.source === 'shimoni' ? `Sent ${num(a.sent)} ${a.unit} on ${dstr(a.sent_on)} by ${hesc(a.sent_by)} · ` : a.bought_by ? `Bought by ${hesc(a.bought_by)} · ` : a.code ? hesc(a.code) + ' · ' : ''}received ${dstr(a.at_)} by ${hesc(a.by)}${gap > 0 ? ` · <span style="color:var(--coral)">⚠ ${gap} ${a.unit} missing</span>` : ''}</div></div>
+      <div class="pstock"><b>${num(a.qty)}</b><span>${a.unit}</span></div></div>`; }).join('') : none('No stock has come in during the last 30 days.');
+}
+async function gotIt(f){
+  const w = arrWay.find(x => String(x.id) === f.dataset.got), q = Number(f.querySelector('input').value), b = f.querySelector('button');
+  if((q > w.qty * 1.1 || q < w.qty * .8) && !confirm(`${num(w.qty)} ${w.unit} was sent. Did ${q} ${w.unit} really arrive?`)) return;
+  b.disabled = true; const { error } = await sb.rpc('mfm_store_receive', { p_id: w.id, p_qty: q }); b.disabled = false;
+  if(error){ toast(error.message, true); return; }
+  toast(q < w.qty ? `✓ Received · ${num(w.qty - q)} ${w.unit} missing` : `✓ Received ${num(q)} ${w.unit}`); await loadArrivals(); await loadProducts(); loadRecon();
+}
+$('arrTabs').addEventListener('click', e => { const b = e.target.closest('[data-arr]'); if(b){ arrTab = b.dataset.arr; drawArrivals(); } });
+$('arrTodo').addEventListener('submit', e => { e.preventDefault(); gotIt(e.target.closest('[data-got]')); });
+
 /* ---------- add stock (intake) ---------- */
 async function quickAddStock(id){
   const p = products.find(x => x.id === id);
   const from = p.jar_of && products.find(x => x.id === p.jar_of);
+  const sh = arrStore.find(x => x.id === id), road = arrWay.some(w => w.name === p.name);
+  if(!from && (road || (sh && sh.left_qty > 0)) && !confirm(`${p.name} ${road ? 'is on its way from Shimoni. Receive it at the top of this page' : 'is kept in the Shimoni store. If this came from there, ask Hemed to tap Send'}, or it is counted twice.\n\nIs this really different ${p.name}?`)) return;
   const qty = prompt(from ? `How many ${p.name} jars did you pack? The honey comes out of ${from.name}, which has ${from.stock_qty} kg.` : `Add stock for ${p.name} (${p.sale_unit}). How much arrived?`, '');
   if(qty === null) return;
   const n = parseFloat(qty);
@@ -481,7 +521,7 @@ async function quickAddStock(id){
   const { error } = await sb.rpc('add_shop_stock', { p_product:id, p_qty:n, p_staff:staffName });
   if(error){ toast(error.message, true); return; }
   toast(from ? `✓ ${n} × ${p.name} packed` : `✓ Added ${n}${p.sale_unit} ${p.name}`);
-  await loadProducts();
+  await loadProducts(); loadArrivals();
 }
 
 /* The shop manager corrects a stock number; prices and product details stay with the owner. */
@@ -644,7 +684,7 @@ async function saveTraced(){
   if(error){ toast(error.message, true); return; }
   $('tmodal').classList.remove('show'); stopScan();
   toast(`✓ Added ${n}${p.sale_unit} ${p.name} · traced`);
-  await loadProducts(); await loadTraced();
+  await loadProducts(); await loadTraced(); loadArrivals();
 }
 let scanStream = null, scanTimer = null;
 function stopScan(){
