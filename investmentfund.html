@@ -123,5 +123,6 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden && F &
 proofs(load);
 run(async () => { $('date').value = today(); if(!await load()) return false; if(location.hash === '#guide') setTimeout(() => $('guide').scrollIntoView(), 50); return true; });
 </script>
+<script src="/showpw.js"></script>
 </body>
 </html>

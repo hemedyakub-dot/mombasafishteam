@@ -74,5 +74,6 @@ proofs(load);
 document.addEventListener('visibilitychange', () => { if(!document.hidden && D && !document.activeElement?.matches('input,select,textarea') && !document.querySelector('dialog[open]')) load(); });
 run(async () => { $('date').value = today(); return load(); });
 </script>
+<script src="/showpw.js"></script>
 </body>
 </html>

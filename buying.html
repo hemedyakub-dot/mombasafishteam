@@ -150,5 +150,6 @@ $('payf').addEventListener('submit', async e => {
 proofs(load);
 run(async () => { $('date').value = today(); if(!await load()) return false; const q = new URLSearchParams(location.search); if(q.get('pot')) pick('pot', q.get('pot')); if(q.get('place')) pick('place', q.get('place')); if(q.get('order')){ $('order').value = q.get('order'); ui(); setTimeout(() => $('add').scrollIntoView(), 50); } return true; });
 </script>
+<script src="/showpw.js"></script>
 </body>
 </html>
