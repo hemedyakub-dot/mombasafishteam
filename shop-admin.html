@@ -442,7 +442,7 @@ function drawArrivals(){
       <label for="g${w.id}">Weigh it. How much arrived? (${w.unit})</label><div class="row2"><div><input id="g${w.id}" type="number" inputmode="decimal" min="0" step="any" required></div><div><button class="savebtn" style="margin:0;padding:13px">Received</button></div></div></form>`).join('')
     : none('Nothing is on its way from Shimoni. If fish has arrived, ask Hemed to tap Send on the Shimoni store page. Do not add it with ＋.');
   $('arrFrom').innerHTML = arrLog.length ? arrLog.map(a => { const [t, c] = SRC[a.source], gap = a.sent != null ? num(a.sent - a.qty) : 0; return `<div class="prow" style="border-left:4px solid ${c}"><div class="pinfo"><div class="n">${hesc(a.name)}</div><div style="font-size:13px;color:${c};margin-top:2px">${t}${a.supplier ? ', ' + hesc(a.supplier) : ''}</div>
-      <div style="font-size:12px;color:var(--dim);margin-top:2px">${a.source === 'shimoni' ? `Sent ${num(a.sent)} ${a.unit} on ${dstr(a.sent_on)} by ${hesc(a.sent_by)} · ` : a.bought_by ? `Bought by ${hesc(a.bought_by)} · ` : a.code ? hesc(a.code) + ' · ' : ''}received ${dstr(a.at_)} by ${hesc(a.by)}${gap > 0 ? ` · <span style="color:var(--coral)">⚠ ${gap} ${a.unit} missing</span>` : ''}</div></div>
+      <div style="font-size:12px;color:var(--dim);margin-top:2px">${a.source === 'shimoni' ? `Sent ${num(a.sent)} ${a.unit} on ${dstr(a.sent_on)} by ${hesc(a.sent_by)} · ` : a.bought_by ? `Bought by ${hesc(a.bought_by)} · ` : a.code ? hesc(a.code) + ' · ' : ''}received ${dstr(a.at_)} by ${hesc(a.by)}${gap > 0 ? (gap <= a.sent * .03 ? ` · ${gap} ${a.unit} drip loss` : ` · <span style="color:var(--coral)">⚠ ${gap} ${a.unit} missing</span>`) : ''}</div></div>
       <div class="pstock"><b>${num(a.qty)}</b><span>${a.unit}</span></div></div>`; }).join('') : none('No stock has come in during the last 30 days.');
 }
 async function gotIt(f){
@@ -450,7 +450,7 @@ async function gotIt(f){
   if((q > w.qty * 1.1 || q < w.qty * .8) && !confirm(`${num(w.qty)} ${w.unit} was sent. Did ${q} ${w.unit} really arrive?`)) return;
   b.disabled = true; const { error } = await sb.rpc('mfm_store_receive', { p_id: w.id, p_qty: q }); b.disabled = false;
   if(error){ toast(error.message, true); return; }
-  toast(q < w.qty ? `✓ Received · ${num(w.qty - q)} ${w.unit} missing` : `✓ Received ${num(q)} ${w.unit}`); await loadArrivals(); await loadProducts(); loadRecon();
+  toast(q < w.qty ? `✓ Received · ${num(w.qty - q)} ${w.unit} ${w.qty - q <= w.qty * .03 ? 'drip loss' : 'missing'}` : `✓ Received ${num(q)} ${w.unit}`); await loadArrivals(); await loadProducts(); loadRecon();
 }
 $('arrTabs').addEventListener('click', e => { const b = e.target.closest('[data-arr]'); if(b){ arrTab = b.dataset.arr; drawArrivals(); } });
 $('arrTodo').addEventListener('submit', e => { e.preventDefault(); gotIt(e.target.closest('[data-got]')); });
