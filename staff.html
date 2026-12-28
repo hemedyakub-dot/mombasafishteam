@@ -142,6 +142,17 @@ input:focus{outline:none;border-color:var(--foam)}
   background:rgba(181,122,31,.16);border:1px solid #B57A1F;
   color:#F0C070;font-family:var(--mono);font-size:11px;letter-spacing:.05em;
 }
+/* payment message sheet: copy it, share it, or send it to another WhatsApp number */
+.pay-more{display:block;width:100%;margin-top:8px;padding:10px;border:1px dashed rgba(37,211,102,.6);border-radius:3px;
+  background:transparent;color:#5cead0;font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.pay-more:hover{background:rgba(37,211,102,.10)}
+textarea.pm-text{min-height:150px;font-size:16px;line-height:1.45}
+.pm-row{display:flex;gap:9px;margin:-4px 0 12px}
+.pm-row .ghost{padding:12px 8px;font-size:12px}
+.ghost.pm-share{width:100%;margin:-2px 0 16px;padding:12px}
+.ghost.pm-share[hidden]{display:none}
+a.pm-go{display:block;text-align:center;text-decoration:none}
+a.pm-go[aria-disabled="true"]{opacity:.45}
 
 .checklist{margin:12px 0 4px;display:flex;flex-direction:column;gap:6px}
 .fish{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
@@ -633,6 +644,27 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
     <div class="sheet-acts">
       <button class="ghost" id="xcBack">Keep order</button>
       <button class="btn danger" id="xcGo">Cancel order</button>
+    </div>
+  </div>
+</div>
+
+<!-- Payment message: copy it, share it, or send it to another WhatsApp number -->
+<div class="sheet" id="pmSheet">
+  <div class="sheet-in">
+    <h2>Payment message</h2>
+    <div class="for" id="pmFor"></div>
+    <textarea class="cpnote pm-text" id="pmText" aria-label="Payment message (you can change it before sending)"></textarea>
+    <div class="pm-row">
+      <button type="button" class="ghost" id="pmCopy">📋 Copy message</button>
+      <button type="button" class="ghost" id="pmCopyLink">🔗 Copy link only</button>
+    </div>
+    <button type="button" class="ghost pm-share" id="pmShare" hidden>↗ Share to any app…</button>
+    <label for="pmNum">Send to another WhatsApp number</label>
+    <input id="pmNum" type="tel" inputmode="tel" autocomplete="off" placeholder="e.g. 0712 345 678 or +44 7700 900123">
+    <p class="opt" id="pmHint"></p>
+    <div class="sheet-acts">
+      <button class="ghost" id="pmClose">Close</button>
+      <a class="btn pm-go" id="pmGo" href="#" target="_blank" rel="noopener" aria-disabled="true">💬 Open WhatsApp</a>
     </div>
   </div>
 </div>
@@ -1594,12 +1626,11 @@ function orderCard(o){
     }
 
     // Unpaid: no notify-dispatch message; instead a clear "send payment link" prompt
-    const payUrl = `https://mombasafishteam.netlify.app/?order=${encodeURIComponent(o.order_number)}&code=${encodeURIComponent(o.tracking_code||'')}`;
-    const toPay = payTotal(o);
-    const payMsg = `Habari ${first}, oda yako ${o.order_number} imepokelewa.${toPay ? ` Jumla ya kulipa: ${kes(toPay.total)}${toPay.delivery ? ` (pamoja na usafiri ${kes(toPay.delivery)})` : ''}${toPay.discount ? ` baada ya punguzo la ${kes(toPay.discount)}` : ''}.` : ''} Tafadhali lipa na M-Pesa Buy Goods Till 4515459 (Hemed Yakub Hanzuan) kukamilisha. Fuatilia hapa: ${payUrl}`;
+    const payMsg = payMessage(o).msg;
     const payBlock = unpaid
       ? `<div class="pay-flag">⏳ Awaiting payment — do not pack or source yet</div>
          ${o.contact ? `<a class="notify pay-notify" href="https://wa.me/${wa}?text=${encodeURIComponent(payMsg)}" target="_blank" rel="noopener">💬 Send payment link to ${first||'customer'}</a>` : ''}
+         <button type="button" class="pay-more" data-paymsg="${esc(o.order_number)}">📋 Copy message · other WhatsApp number</button>
          <div class="pay-actions">
            <button class="mark-paid" data-paid="${o.order_number}">✓ Mark PAID</button>
            <button class="mark-cancel" data-cancel="${o.order_number}">✕ Cancel order</button>
@@ -1735,15 +1766,59 @@ async function cpUndo(kind, ref, btn){
   note(`${ref}: checkout undone.`);
 }
 /* ---------- tracking link ---------- */
-function copyLink(url){
-  const done = () => note('🔗 Tracking link copied — paste it to the customer.');
+function copyLink(url){ copyText(url, '🔗 Tracking link copied — paste it to the customer.'); }
+function copyText(text, okMsg){
+  const done = () => note(okMsg);
   const fallback = () => {
-    const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
     document.body.appendChild(t); t.select();
-    try { document.execCommand('copy'); done(); } catch(_) { note(url); }
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch(_) {}
     t.remove();
+    if(copied) done(); else note('Could not copy on this phone. Press and hold the text to copy it.', 'err');
   };
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+/* ---------- payment message: copy it, share it, or send it to another WhatsApp number ----------
+   Some customers order with one number and use WhatsApp on another. */
+function payMessage(o){
+  const first = (o.customer_name||'').split(' ')[0] || '';
+  const url = `https://mombasafishteam.netlify.app/?order=${encodeURIComponent(o.order_number)}&code=${encodeURIComponent(o.tracking_code||'')}`;
+  const toPay = payTotal(o);
+  const msg = `Habari ${first}, oda yako ${o.order_number} imepokelewa.${toPay ? ` Jumla ya kulipa: ${kes(toPay.total)}${toPay.delivery ? ` (pamoja na usafiri ${kes(toPay.delivery)})` : ''}${toPay.discount ? ` baada ya punguzo la ${kes(toPay.discount)}` : ''}.` : ''} Tafadhali lipa na M-Pesa Buy Goods Till 4515459 (Hemed Yakub Hanzuan) kukamilisha. Fuatilia hapa: ${url}`;
+  return { msg, url, first };
+}
+// a typed number as WhatsApp wants it: 07…/01… and 7…/1… are Kenyan; anything else needs its country code (+44…, 0044…)
+function waDigits(raw){
+  let d = String(raw || '').trim().replace(/[\s().-]/g, '');
+  if(/^\+/.test(d)) d = d.slice(1);
+  else if(/^00/.test(d)) d = d.slice(2);
+  else if(/^0[17]\d{8}$/.test(d)) d = '254' + d.slice(1);
+  else if(/^[17]\d{8}$/.test(d)) d = '254' + d;
+  return /^[1-9]\d{7,14}$/.test(d) ? d : '';
+}
+let pmOrder = null, pmLink = '';
+const PM_HINT = 'For customers whose WhatsApp is on a different number from the one on the order. The message opens in WhatsApp ready to send.';
+function openPayMsg(order){
+  const o = orders.find(x => x.order_number === order); if(!o) return;
+  const p = payMessage(o);
+  pmOrder = order; pmLink = p.url;
+  $('pmFor').textContent = `${o.order_number} · ${o.customer_name || 'Customer'}${o.contact ? ' · order phone ' + o.contact : ' · no phone on the order'}`;
+  $('pmText').value = p.msg;
+  $('pmNum').value = '';
+  $('pmShare').hidden = !navigator.share;
+  pmGoSync();
+  $('pmSheet').classList.add('on');
+}
+function closePayMsg(){ $('pmSheet').classList.remove('on'); pmOrder = null; }
+function pmGoSync(){
+  const typed = $('pmNum').value.trim(), d = waDigits(typed), go = $('pmGo');
+  go.href = d ? `https://wa.me/${d}?text=${encodeURIComponent($('pmText').value)}` : '#';
+  go.setAttribute('aria-disabled', d ? 'false' : 'true');
+  $('pmHint').textContent = typed && !d
+    ? 'That number does not look right. Kenyan numbers start 07 or 01; other countries start with + and the country code.'
+    : (d ? `Will open WhatsApp to +${d}.` : PM_HINT);
 }
 
 /* ---------- cancel an order waiting for dispatch ---------- */
@@ -2708,6 +2783,16 @@ $('srcSheet').addEventListener('click', e => { if(e.target.id === 'srcSheet') cl
 $('xcGo').addEventListener('click', submitCancel);
 $('xcBack').addEventListener('click', closeCancel);
 $('xcSheet').addEventListener('click', e => { if(e.target.id === 'xcSheet') closeCancel(); const r = e.target.closest('[data-xr]'); if(r) setXcReason(r.dataset.xr); });
+$('pmSheet').addEventListener('click', e => { if(e.target.id === 'pmSheet') closePayMsg(); });
+$('pmClose').addEventListener('click', closePayMsg);
+$('pmCopy').addEventListener('click', () => copyText($('pmText').value, "📋 Payment message copied — paste it in the customer's WhatsApp chat."));
+$('pmCopyLink').addEventListener('click', () => copyText(pmLink, '🔗 Payment link copied.'));
+$('pmShare').addEventListener('click', () => { if(navigator.share) navigator.share({ text: $('pmText').value }).catch(() => {}); });
+$('pmNum').addEventListener('input', pmGoSync);
+$('pmText').addEventListener('input', pmGoSync);
+$('pmGo').addEventListener('click', e => {
+  if($('pmGo').getAttribute('aria-disabled') === 'true'){ e.preventDefault(); $('pmNum').focus(); note("Type the customer's WhatsApp number first.", 'err'); }
+});
 $('chgGo').addEventListener('click', submitChange);
 $('chgBack').addEventListener('click', closeChange);
 $('chgClose').addEventListener('click', closeChange);
@@ -3121,6 +3206,8 @@ $('list').addEventListener('click', e=>{
   // Tracking link, cancel, change fish
   const cpy = e.target.closest('[data-copy]');
   if(cpy){ e.stopPropagation(); copyLink(cpy.dataset.copy); return; }
+  const pmb = e.target.closest('[data-paymsg]');
+  if(pmb){ e.stopPropagation(); openPayMsg(pmb.dataset.paymsg); return; }
   const xc = e.target.closest('[data-xc]');
   if(xc){ e.stopPropagation(); openCancel(xc.dataset.xc); return; }
   const chgBtn = e.target.closest('[data-chg]');
