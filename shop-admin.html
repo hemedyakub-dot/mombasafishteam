@@ -401,7 +401,7 @@ function renderList(){
     return `<div class="prow ${p.active?'':'off'}">
       <div class="pinfo">
         <div class="n">${p.name}${p.sw_name?`<small>${p.sw_name}</small>`:''}</div>
-        <div class="m">KES ${fmt(p.price)}/${p.sale_unit} · ${p.jar_of?'price from the honey page':p.raw_of?`same stock as ${products.find(x=>x.id===p.raw_of)?.name||'the cut fish'}`:p.catch_weight?'by weight':'per pack'}${p.active?'':' · hidden'}</div>
+        <div class="m">KES ${fmt(p.price)}/${p.sale_unit} · ${p.jar_of?'price from the honey page':p.raw_of?`${Math.round((p.cut_yield||1)*100)}% of ${products.find(x=>x.id===p.raw_of)?.name||'the whole fish'}`:p.catch_weight?'by weight':'per pack'}${p.active?'':' · hidden'}</div>
       </div>
       <div class="pstock ${zero?'zero':''}"><b>${p.stock_qty}</b><span>${p.sale_unit} left</span></div>
       <button class="padd" data-add="${p.id}" title="Add stock">＋</button>

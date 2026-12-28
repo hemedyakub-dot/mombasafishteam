@@ -631,8 +631,9 @@ function applyDiscount(){
 function deductLocalStock(items){
   items.forEach(it => {
     const sold = products.find(x => x.id === it.id), base = sold && (sold.raw_of || sold.id);
-    // whole tuna and tuna steak share one stock
-    products.filter(x => x.id === base || x.raw_of === base).forEach(p => { p.stock_qty = Math.max(0, +(p.stock_qty - it.qty).toFixed(3)); if(p.stock_qty<=0) p.in_stock=false; });
+    // steaks come out of the whole tuna: 1 kg of steak uses 1 / cut_yield kg of fish
+    const cut = x => x.raw_of ? Number(x.cut_yield) || 1 : 1;
+    if(sold) products.filter(x => x.id === base || x.raw_of === base).forEach(p => { p.stock_qty = Math.max(0, +(p.stock_qty - it.qty / cut(sold) * cut(p)).toFixed(3)); if(p.stock_qty<=0) p.in_stock=false; });
   });
   renderGrid();
 }
@@ -800,7 +801,7 @@ function openStockCount(){
     <div class="scrow" data-scid="${p.id}" style="border:1px solid var(--faint);border-radius:10px;padding:11px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="flex:1"><b style="font-size:14px">${p.name}</b> <small style="color:var(--foam);font-family:var(--mono)">${p.sw_name||''}</small>
-          <div style="color:var(--dim);font-size:11px;font-family:var(--mono)">system shows ${p.stock_qty}${p.sale_unit}</div></div>
+          <div style="color:var(--dim);font-size:11px;font-family:var(--mono)">system shows ${p.stock_qty}${p.sale_unit}</div>${products.filter(x => x.raw_of === p.id).map(x => `<div style="color:var(--catch);font-size:12px;margin-top:3px">Already cut? Divide the ${x.name} kilos by ${Number(x.cut_yield) || 1} and add them. Example: ${+(10 * (x.cut_yield || 1)).toFixed(1)} kg cut = 10 kg whole.</div>`).join('')}</div>
         <input class="scount" data-scin="${p.id}" type="number" inputmode="decimal" step="0.001" placeholder="count"
           style="width:90px;padding:10px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:16px;font-family:var(--mono);text-align:right">
         <button class="sccheck" data-sccheck="${p.id}" style="padding:10px 12px;border:none;border-radius:8px;background:var(--foam);color:var(--abyss);font-weight:700;font-family:var(--mono);font-size:12px;cursor:pointer">✓</button>
