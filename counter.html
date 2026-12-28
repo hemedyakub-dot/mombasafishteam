@@ -630,8 +630,9 @@ function applyDiscount(){
 // Optimistically drop local stock so the grid stays believable while offline
 function deductLocalStock(items){
   items.forEach(it => {
-    const p = products.find(x => x.id === it.id);
-    if(p){ p.stock_qty = Math.max(0, p.stock_qty - it.qty); if(p.stock_qty<=0) p.in_stock=false; }
+    const sold = products.find(x => x.id === it.id), base = sold && (sold.raw_of || sold.id);
+    // whole tuna and tuna steak share one stock
+    products.filter(x => x.id === base || x.raw_of === base).forEach(p => { p.stock_qty = Math.max(0, +(p.stock_qty - it.qty).toFixed(3)); if(p.stock_qty<=0) p.in_stock=false; });
   });
   renderGrid();
 }
@@ -795,7 +796,7 @@ async function loadTodaySpoilage(){
 
 /* ---------- stock count (closing reconciliation) ---------- */
 function openStockCount(){
-  $('scList').innerHTML = products.map(p => `
+  $('scList').innerHTML = products.filter(p => !p.raw_of).map(p => `
     <div class="scrow" data-scid="${p.id}" style="border:1px solid var(--faint);border-radius:10px;padding:11px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="flex:1"><b style="font-size:14px">${p.name}</b> <small style="color:var(--foam);font-family:var(--mono)">${p.sw_name||''}</small>
