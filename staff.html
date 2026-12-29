@@ -1246,6 +1246,8 @@ async function load(){
 
   // Pull per-item states for all visible orders in one query
   const nums = orders.map(o => o.order_number);
+  // customers adding items on their tracking link (track_add_items_01): asked alongside the rest, used at the end
+  const taiP = sb.rpc('mfm_track_add_items_state').then(({ data: ts, error: tse }) => (!tse && ts && typeof ts.on === 'boolean') ? ts : null, () => null);
   itemsByOrder = {}; srcByOrder = {}; delivByOrder = {}; discByOrder = {}; payByOrder = {};
   await loadBoxes();
   if(runsShop) try{
@@ -1291,10 +1293,7 @@ async function load(){
     }catch(e){ payByOrder = {}; }
   }
   await loadCp();
-  try{   // customers adding items on their tracking link (track_add_items_01)
-    const { data: ts, error: tse } = await sb.rpc('mfm_track_add_items_state');
-    tai = (!tse && ts) ? ts : null;
-  }catch(e){ tai = null; }
+  tai = await taiP;
   render();
 }
 
@@ -1445,7 +1444,7 @@ function agoTxt(iso){
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 }
 function taiBar(){
-  if(!tai || OLD_PAGE) return '';
+  if(!tai) return '';   // shown on old orders too: customers of old unpaid orders can add items as well
   const cat = tai.catalogue_items
     ? `Prices from the mombasafish.com catalogue (${tai.catalogue_items} items${tai.catalogue_ok_at ? ', copied ' + agoTxt(tai.catalogue_ok_at) : ''}).`
     : 'The mombasafish.com catalogue has not been copied yet.';

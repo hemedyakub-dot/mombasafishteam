@@ -1,6 +1,7 @@
 -- track_add_items_01 (29 Dec 2026, asked by Hemed): while an order is awaiting payment, the customer can add
 -- items from the mombasafish.com catalogue on their tracking link, and Dispatch can add them on Awaiting payment.
 -- Prices for customers come from a copy of mombasafish.com/catalogue.html that the database refreshes every 5 minutes.
+-- Old orders (before 25 Dec 2026) are included too (Hemed, 29 Dec: "make this feature available also for previous orders").
 
 create schema if not exists mfm_internal;   -- helpers only; no app login can use this schema
 
@@ -171,7 +172,6 @@ begin
   if coalesce(o.payment_status, 'pending') <> 'pending' or o.status in ('Prepaid', 'Paid')
      or exists (select 1 from public.mfm_order_payments p where p.order_number = o.order_number and p.voided_at is null) then return 'paid'; end if;
   if o.stage is distinct from 1 or o.status is distinct from 'Pending Payment' then return 'closed'; end if;
-  if public.mfm_is_old_order(o.order_number) then return 'old'; end if;
   if exists (select 1 from public.mfm_checkpoints c where c.retail_order_id = o.id and c.voided_at is null and c.checked_out_at is not null) then return 'closed'; end if;
   if coalesce((select value from public.app_settings where key = 'track_add_items'), 'on') <> 'on' then return 'off'; end if;
   if not exists (select 1 from public.mfm_order_items i where i.order_number = o.order_number) then return 'no_lines'; end if;

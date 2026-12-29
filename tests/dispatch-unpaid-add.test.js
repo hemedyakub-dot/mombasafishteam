@@ -201,7 +201,8 @@ const card = (pg, no) => pg.locator('.order', { has: pg.locator('.ono', { hasTex
     const { ctx, pg, errors } = await open(browser, base, st, 'old-orders.html');
     await pg.click('.tab[data-f="unpaid"]');
     await pg.waitForSelector('.order');
-    ok(await pg.locator('.tai').count() === 0, 'old orders page has no customer switch');
+    ok(await pg.locator('.tai').count() === 1 && await pg.locator('.tai-sw').count() === 1, 'old orders page shows the customer switch too');
+    ok(await card(pg, 'NRB-DEC 801').locator('[data-add="NRB-DEC 801"]').count() === 1, 'old orders page: add from the catalogue on an unpaid old order');
     ok(await card(pg, 'NRB-DEC 801').locator('.added-box').count() === 1, 'old orders page still lists added lines');
     ok(errors.length === 0, 'no page errors (old page)', errors);
     await ctx.close();
