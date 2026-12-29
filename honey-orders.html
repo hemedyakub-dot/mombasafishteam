@@ -41,7 +41,7 @@ button.b:disabled{opacity:.5;cursor:not-allowed}
 .ord .who{flex:1;min-width:140px}
 .ord .amt{font-weight:700}
 .badge{display:inline-block;font-size:.72rem;padding:.15rem .55rem;border-radius:999px;background:var(--comb);color:var(--deep);font-weight:600}
-.badge.ws{background:#dff3ea;color:var(--ok)}
+.badge.shop{background:var(--dark);color:#fde9b5}.badge.ws{background:#dff3ea;color:var(--ok)}
 .st-pending{background:#fff1d6;color:#7a4a00}.st-awaiting_payment{background:#ffe7c2;color:#7a4a00}.st-paid{background:#dff3ea;color:var(--ok)}
 .st-processing,.st-ready{background:#e3eefc;color:#18406e}.st-dispatched{background:#ece4fb;color:#4b2a86}.st-completed{background:#e6e6e6;color:#333}.st-cancelled{background:#fde8e6;color:var(--bad)}
 .meta{color:var(--muted);font-size:.85rem}
@@ -138,7 +138,8 @@ const $ = (id) => document.getElementById(id);
 const TILL = '4515459';
 const STATUS = [['pending', 'Pending confirmation'], ['awaiting_payment', 'Awaiting payment'], ['paid', 'Paid'], ['processing', 'Processing'], ['ready', 'Ready for collection'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
 const SLABEL = Object.fromEntries(STATUS);
-let orders = [], staffName = 'staff', isOwner = false, open = null, sheet = null, statusFilter = 'open';
+let orders = [], staffName = 'staff', isOwner = false, open = null, sheet = null, statusFilter = 'open', firstLoad = true;
+const PAY = { cash: 'Cash', mpesa: 'M-Pesa', card: 'Card' };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kes = (v) => 'KES ' + Number(v || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 });
@@ -198,9 +199,15 @@ $('out').addEventListener('click', async () => { await sb.auth.signOut(); boot()
 
 // ------------------------------------------------------------ data
 async function load() {
-  const { data, error } = await sb.rpc('mfm_honey_admin_orders', { p_from: $('from').value || null, p_to: $('to').value || null, p_include_test: $('fTest').checked });
+  const range = { p_from: $('from').value || null, p_to: $('to').value || null };
+  const [{ data, error }, shop] = await Promise.all([
+    sb.rpc('mfm_honey_admin_orders', { ...range, p_include_test: $('fTest').checked }),
+    sb.rpc('mfm_honey_shop_sales', range)]);
   if (error) { note(error.message, 'err'); if (/code/i.test(error.message)) boot(); return; }
-  orders = data || [];
+  if (shop.error) note('Shop sales could not be loaded: ' + shop.error.message, 'err');
+  orders = (data || []).concat(shop.data || []).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  // nothing waiting: show everything instead of an empty list
+  if (firstLoad) { firstLoad = false; if (!orders.some((o) => !['completed', 'cancelled'].includes(o.status))) statusFilter = 'all'; }
   render();
 }
 function filtered() {
@@ -217,28 +224,32 @@ function render() {
   const rev = (p) => lines.filter((i) => i.pricing === p).reduce((a, i) => a + Number(i.line_kes), 0);
   const avg = live.length ? live.reduce((a, o) => a + Number(o.subtotal_kes), 0) / live.length : 0;
   const unpaid = live.filter((o) => ['pending', 'awaiting_payment'].includes(o.status));
+  const shopS = live.filter((o) => o.source === 'counter'), web = live.length - shopS.length;
+  const sumS = (f) => shopS.reduce((a, o) => a + Number(o[f]), 0);
   $('stats').innerHTML = [
-    ['Honey orders', live.length, rows.length - live.length ? (rows.length - live.length) + ' cancelled not counted' : ''],
-    ['Total ordered', kg(sumKg()), ''], ['Mangrove', kg(sumKg('mangrove')), ''], ['Wild Forest', kg(sumKg('wild-forest')), ''], ['Honeycomb', kg(sumKg('honeycomb')), ''],
+    ['Orders', web, rows.length - live.length ? (rows.length - live.length) + ' cancelled not counted' : 'website and phone'],
+    ['Sold in the shop', kes(sumS('subtotal_kes')), `${shopS.length} sale${shopS.length === 1 ? '' : 's'} on the Counter · ${kg(sumS('total_kg'))}`],
+    ['Total honey', kg(sumKg()), 'orders and shop sales'], ['Mangrove', kg(sumKg('mangrove')), ''], ['Wild Forest', kg(sumKg('wild-forest')), ''], ['Honeycomb', kg(sumKg('honeycomb')), ''],
     ['Retail value', kes(rev('retail')), 'honey sold at retail prices'],
     ['Wholesale value', kes(rev('wholesale')), 'honey sold at wholesale prices'],
-    ['Average order', kes(avg), 'honey value per order'],
+    ['Average sale', kes(avg), 'orders and shop sales'],
     ['Outstanding payments', kes(unpaid.reduce((a, o) => a + total(o), 0)), unpaid.length + ' not paid · delivery included where set']
   ].map(([l, v, s]) => `<div class="stat"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('');
   const prods = [['mangrove', 'Mangrove Honey'], ['wild-forest', 'Wild Forest Honey'], ['honeycomb', 'Natural Honeycomb']];
   const pr = (slug, p) => lines.filter((i) => i.slug === slug && (!p || i.pricing === p));
   const sumL = (a, f) => a.reduce((x, i) => x + Number(i[f]), 0);
-  $('prodReport').innerHTML = `<b>By product</b> <span class="meta">(orders not cancelled, in the filters above)</span><table class="t"><thead><tr><th>Product</th><th class="r">kg</th><th class="r">Retail</th><th class="r">Wholesale</th><th class="r">Value</th></tr></thead><tbody>`
+  $('prodReport').innerHTML = `<b>By product</b> <span class="meta">(orders not cancelled and shop sales, in the filters above)</span><table class="t"><thead><tr><th>Product</th><th class="r">kg</th><th class="r">Retail</th><th class="r">Wholesale</th><th class="r">Value</th></tr></thead><tbody>`
     + prods.map(([slug, name]) => `<tr${slug === 'honeycomb' ? ' style="border-top:2px solid var(--line)"' : ''}><td>${name}${slug === 'honeycomb' ? '<br><span class="meta">counted on its own</span>' : ''}</td><td class="r">${kg(sumL(pr(slug), 'kg'))}</td><td class="r">${kg(sumL(pr(slug, 'retail'), 'kg'))}<br><span class="meta">${kes(sumL(pr(slug, 'retail'), 'line_kes'))}</span></td><td class="r">${kg(sumL(pr(slug, 'wholesale'), 'kg'))}<br><span class="meta">${kes(sumL(pr(slug, 'wholesale'), 'line_kes'))}</span></td><td class="r"><b>${kes(sumL(pr(slug), 'line_kes'))}</b></td></tr>`).join('')
     + '</tbody></table>';
   const counts = Object.fromEntries(STATUS.map(([k]) => [k, rows.filter((o) => o.status === k).length]));
   const openN = rows.filter((o) => !['completed', 'cancelled'].includes(o.status)).length;
-  $('chips').innerHTML = [['open', 'Open', openN], ['all', 'All', rows.length]].concat(STATUS.map(([k, l]) => [k, l, counts[k]]))
+  $('chips').innerHTML = [['open', 'Open', openN], ['all', 'All', rows.length], ['shop', 'Sold in the shop', rows.filter((o) => o.source === 'counter').length]].concat(STATUS.map(([k, l]) => [k, l, counts[k]]))
     .map(([k, l, c]) => `<button class="chip" type="button" data-st="${k}" aria-pressed="${statusFilter === k}">${l} · ${c}</button>`).join('');
-  const shown = rows.filter((o) => statusFilter === 'all' || (statusFilter === 'open' ? !['completed', 'cancelled'].includes(o.status) : o.status === statusFilter));
+  const shown = rows.filter((o) => statusFilter === 'all' || (statusFilter === 'shop' ? o.source === 'counter' : statusFilter === 'open' ? !['completed', 'cancelled'].includes(o.status) : o.status === statusFilter));
   $('list').innerHTML = shown.length ? shown.map(card).join('') : '<p class="empty">No honey orders here.</p>';
 }
 function card(o) {
+  if (o.source === 'counter') return shopCard(o);
   const isOpen = open === o.order_number;
   const items = (o.items || []).map((i) => i.jars ? `${esc(i.product)} ${jarSize(i.size_g)} jar × ${i.jars} = ${kes(i.line_kes)}` : `${esc(i.product)} ${kg(i.kg)} × ${kes(i.unit_kes_per_kg)} = ${kes(i.line_kes)}`)
     .concat(o.bags ? [`Carrier bag × ${o.bags} = ${kes(o.bags * o.bag_kes)}`] : []).join('<br>');
@@ -253,6 +264,14 @@ function card(o) {
     <div class="items">${items}</div>
     ${isOpen ? details(o) : ''}
   </div>`;
+}
+function shopCard(o) {
+  const items = o.items.map((i) => i.jars ? `${esc(i.product)} ${jarSize(i.size_g)} jar × ${Number(i.jars)} = ${kes(i.line_kes)}` : `${esc(i.product)} ${kg(i.kg)} = ${kes(i.line_kes)}`).join('<br>');
+  return `<div class="ord"><div class="h" style="cursor:default"><span class="ref">${esc(o.order_number)}</span><span class="badge st-completed">Completed</span><span class="badge shop">Sold in the shop</span>
+      <span class="who">${esc(PAY[o.payment] || o.payment || '')}<br><span class="meta">${when(o.created_at)} · sold by ${esc(o.sold_by || 'staff')}</span></span>
+      <span class="amt">${kes(o.subtotal_kes)}<br><span class="meta">${kg(o.total_kg)}</span></span></div>
+    <div class="items">${items}</div>
+    ${o.other_items ? '<span class="meta">Other items in this sale are not counted here.</span>' : ''}${o.discounted ? ' <span class="meta">After discount.</span>' : ''}</div>`;
 }
 function details(o) {
   const tel = (o.phone || '').replace(/^0/, '254').replace(/^\+/, '');

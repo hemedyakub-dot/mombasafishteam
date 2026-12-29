@@ -22,6 +22,9 @@ const ORDERS = [
   O('MSA-NOV 239', { customer_name: 'Gone', status: 'cancelled', stage: -1, cancel_reason: 'Customer cancelled' }),
   O('MSA-NOV 238', { customer_name: 'Done', status: 'completed', stage: 4 })];
 
+const SHOP = [{ source: 'counter', order_number: 'C-1228-0853', created_at: '2026-11-21T12:00:00Z', status: 'completed', pricing: 'retail', payment: 'mpesa', sold_by: 'Mohammed', discounted: false, other_items: true, total_kg: 1.5, subtotal_kes: 2400,
+  items: [{ product: 'Mangrove Honey', slug: 'mangrove', kg: 1.5, size_g: 500, jars: 3, line_kes: 2400, pricing: 'retail' }] }];
+
 (async () => {
   const server = http.createServer((req, res) => {
     const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
@@ -48,6 +51,7 @@ const ORDERS = [
     if (fn === 'mfm_staff_send_login_code') return json(r, { sent_to: 'st***@test.invalid' });
     if (fn === 'mfm_w_verify_login_code') { codeOk = body.p_code === '123456'; return json(r, codeOk); }
     if (fn === 'mfm_honey_admin_orders') return json(r, body.p_include_test ? ORDERS.concat([O('MSA-NOV 237', { customer_name: 'TEST x', is_test: true })]) : ORDERS);
+    if (fn === 'mfm_honey_shop_sales') return json(r, SHOP);
     if (fn === 'mfm_honey_admin_products') return json(r, { offer: { until_date: '2027-01-31', bag_kes: 50 }, sizes: [{ slug: 'mangrove', name: 'Mangrove Honey', size_g: 300, normal_kes: 500, offer_kes: null, active: true }, { slug: 'mangrove', name: 'Mangrove Honey', size_g: 1000, normal_kes: 1800, offer_kes: 1500, active: true }], groups: [{ code: 'extracted_honey', label: 'Extracted honey', wholesale_min_kg: 7 }, { code: 'honeycomb', label: 'Natural honeycomb', wholesale_min_kg: 7 }],
       products: [{ slug: 'mangrove', name: 'Mangrove Honey', swahili_name: 'Asali ya Mikoko', description: 'd', image_url: 'images/asali-mikoko.jpg', retail_kes_per_kg: 1800, wholesale_kes_per_kg: 1200, min_qty_kg: 0.25, step_kg: 0.25, pricing_group: 'extracted_honey', active: true },
                  { slug: 'honeycomb', name: 'Natural Honeycomb', swahili_name: 'Sega la Asali', description: 'Comb', image_url: 'images/honey-comb.jpg', retail_kes_per_kg: 2200, wholesale_kes_per_kg: 1500, min_qty_kg: 0.25, step_kg: 0.25, pricing_group: 'honeycomb', active: true }] });
@@ -70,10 +74,10 @@ const ORDERS = [
   await page.fill('#codeIn', '123456'); await page.click('#codeGo');
   await page.waitForSelector('#appView:not(.hidden)'); await page.waitForSelector('.ord');
   const st = (await page.textContent('#stats')).replace(/\s+/g, ' ');
-  ok(st.includes('Honey orders4') && st.includes('1 cancelled not counted') && st.includes('Total ordered12 kg') && st.includes('Mangrove6 kg') && st.includes('Wild Forest4 kg') && st.includes('Honeycomb2 kg'),
-    'A4 totals: 4 orders (cancelled left out), 12 kg, Mangrove 6, Wild Forest 4, Honeycomb 2', st);
-  ok(st.includes('Retail valueKES 9,600') && st.includes('Wholesale valueKES 7,800') && st.includes('Outstanding paymentsKES 14,600') && st.includes('Average orderKES 4,350'),
-    'A5 retail 1,800 + 4,400 comb + 1,600 + 1,800 = 9,600; wholesale 7,800; outstanding 1,800 + 12,800; average 17,400 / 4', st);
+  ok(st.includes('Orders4') && st.includes('Sold in the shopKES 2,4001 sale on the Counter · 1.5 kg') && st.includes('1 cancelled not counted') && st.includes('Total honey13.5 kg') && st.includes('Mangrove7.5 kg') && st.includes('Wild Forest4 kg') && st.includes('Honeycomb2 kg'),
+    'A4 totals: 4 orders (cancelled left out), 12 kg + 1.5 kg sold in the shop, Mangrove 6 + 1.5, Wild Forest 4, Honeycomb 2', st);
+  ok(st.includes('Retail valueKES 12,000') && st.includes('Wholesale valueKES 7,800') && st.includes('Outstanding paymentsKES 14,600') && st.includes('Average saleKES 3,960'),
+    'A5 retail 1,800 + 4,400 comb + 1,600 + 1,800 = 9,600; wholesale 7,800; outstanding 1,800 + 12,800; shop 2,400 added; average 19,800 / 5', st);
   const rp = (await page.textContent('#prodReport')).replace(/\s+/g, ' ');
   ok(rp.includes('Natural Honeycombcounted on its own2 kg') && rp.includes('KES 4,400'), 'A5b product report keeps honeycomb apart', rp);
   ok((await page.$$('.ord')).length === 3, 'A6 "Open" shows the 3 orders still in progress');
@@ -85,7 +89,11 @@ const ORDERS = [
   ok((await page.textContent('.ord')).includes('Honey wholesale') && (await page.textContent('.ord')).includes('Comb retail'), 'A9b a mixed order shows each group\'s price');
   await page.selectOption('#fPrice', ''); await page.selectOption('#fProd', 'wild-forest'); ok((await page.$$('.ord')).length === 2, 'A10 filter by product (Wild Forest)');
   await page.selectOption('#fProd', 'honeycomb'); ok((await page.$$('.ord')).length === 1, 'A10b filter by product (Honeycomb)');
-  await page.selectOption('#fProd', ''); await page.click('[data-st="all"]'); ok((await page.$$('.ord')).length === 5, 'A11 "All" shows completed and cancelled too');
+  await page.selectOption('#fProd', ''); await page.click('[data-st="all"]'); ok((await page.$$('.ord')).length === 6, 'A11 "All" shows completed and cancelled too');
+  ok((await page.textContent('[data-st="completed"]')).includes('· 2'), 'A11d a shop sale counts as Completed');
+  await page.click('[data-st="shop"]'); const sc = (await page.textContent('#list')).replace(/\s+/g, ' ');
+  ok((await page.$$('.ord')).length === 1 && sc.includes('Mangrove Honey 500 g jar × 3 = KES 2,400') && sc.includes('M-Pesa') && sc.includes('Other items in this sale') && !(await page.$('.ord button')), 'A11c shop sales have their own list and no order buttons', sc);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   await page.click('[data-st="cancelled"]'); ok((await page.textContent('#list')).includes('Gone'), 'A11b status filter: cancelled');
   await page.check('#fTest'); await page.waitForTimeout(200);
   ok(calls.filter((c) => c.fn === 'mfm_honey_admin_orders').pop().body.p_include_test === true, 'A12 TEST orders only on request');
