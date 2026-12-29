@@ -48,6 +48,9 @@ header{padding:26px 0 18px;border-bottom:1px solid var(--faint);margin-bottom:22
 .who span{font-size:13px;color:var(--dim)}
 .link{background:none;border:none;color:var(--foam);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:4px}
 .link:hover{text-decoration:underline}
+/* old orders page: finished there, not handed to Dispatch */
+.old-hint{margin:0 0 10px;color:var(--dim);font-size:13px;line-height:1.5}
+.link.back-link{display:block;margin:14px auto 0;color:var(--dim)}
 
 /* login */
 .card{background:rgba(3,42,46,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--faint);border-radius:5px;padding:22px;box-shadow:0 16px 44px rgba(0,0,0,.3)}
@@ -549,6 +552,7 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
   <!-- ORDERS -->
   <section id="appView" class="hidden">
     <div id="oldSummary" class="search-info hidden" role="status"></div>
+    <p class="old-only hidden old-hint">Finish old orders here: pack, Dispatch, then Mark arrived. They need no Mombasa check, and Mohammed does not see them.</p>
     <div class="old-only hidden" style="margin:0 0 14px"><button type="button" class="link" id="olLock">🔒 Lock now</button> &nbsp; <button type="button" class="link" id="olChange">Change passcode</button></div>
     <button type="button" class="new-order dispatch-only" id="newOrderBtn">＋ New order for a customer</button>
     <div class="search-wrap" id="searchWrap">
@@ -559,7 +563,7 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
     <div class="tabs">
       <button class="tab" data-f="unpaid">Awaiting payment</button>
       <button class="tab on" data-f="todo">To dispatch</button>
-      <button class="tab" data-f="mombasa">Mombasa check</button>
+      <button class="tab dispatch-only" data-f="mombasa">Mombasa check</button>
       <button class="tab" data-f="road">On the road</button>
       <button class="tab" data-f="done">Finished</button>
       <button class="tab shop-only hidden" data-f="refunds" id="refundsTab">Refunds</button>
@@ -1305,6 +1309,18 @@ function toggleItem(id){
   render();
 }
 
+// old orders page: mark every item of an order packed in one tap
+async function packAll(orderNo, btn){
+  const left = (itemsByOrder[orderNo] || []).filter(x => x.state !== 2);
+  if(!left.length) return;
+  btn.disabled = true;
+  for(const it of left){
+    const { error } = await sb.rpc('set_item_state', { p_item: it.id, p_state: 2 });
+    if(error){ note(error.message, 'err'); await load(); return; }
+    it.state = 2;
+  }
+  render(); note(`✓ All items of ${orderNo} are marked packed.`);
+}
 async function pickItem(id, orderNo, newState){
   const list = itemsByOrder[orderNo] || [];
   const it = list.find(x => x.id === id);
@@ -1523,7 +1539,7 @@ function orderCard(o){
     const allItemsPacked = hasItems ? myItems.every(x => x.state === 2) : true;
     const notPacked = hasItems ? myItems.filter(x => x.state !== 2).length : 0;
     const myCp = cpOf(o.order_number);
-    const cpBlocked = cp.enforced && !(myCp && myCp.checked_out_at);
+    const cpBlocked = cp.enforced && !OLD_PAGE && !(myCp && myCp.checked_out_at);   // old orders need no Mombasa check (migration old_orders_03)
     const dispatchBtn = !allItemsPacked
       ? `<button class="act go locked" disabled title="Pack all items first">🔒 Dispatch (${notPacked} item${notPacked>1?'s':''} not packed)</button>`
       : cpBlocked
@@ -1539,10 +1555,11 @@ function orderCard(o){
       // Until then, staff pack fish-by-fish using the checklist above.
       const markBtn = allItemsPacked
         ? `<button class="act" data-s="2" data-o="${o.order_number}">Mark ${dt==='mombasa'?'prepared':'packed'}</button>`
+        : OLD_PAGE ? `<button class="act" data-packall="${esc(o.order_number)}">✓ Mark all items packed</button>`
         : `<button class="act locked" disabled title="Pack all items first">🔒 Pack all items to continue</button>`;
-      acts = `${labelBtn}${markBtn}${allItemsPacked ? cpButtons('retail', o.order_number, myCp) + dispatchBtn : ''}`;
+      acts = `${labelBtn}${markBtn}${allItemsPacked ? (OLD_PAGE ? '' : cpButtons('retail', o.order_number, myCp)) + dispatchBtn : ''}`;
     }
-    else if(o.stage===2) acts = `${labelBtn}${cpButtons('retail', o.order_number, myCp)}${dispatchBtn}`;
+    else if(o.stage===2) acts = `${labelBtn}${OLD_PAGE ? '' : cpButtons('retail', o.order_number, myCp)}${dispatchBtn}`;
     else if(o.stage===3) acts = `${labelBtn}<button class="act" data-s="4" data-o="${o.order_number}">Mark ${dt==='pickup'?'collected':'arrived'}</button>`;
     else if(o.stage===4) acts = labelBtn;
     if(!unpaid && (o.stage===1 || o.stage===2)) acts += `<button class="act danger" data-xc="${o.order_number}">✕ Cancel order</button>`;
@@ -1651,18 +1668,19 @@ function orderCard(o){
       ${trackBlock}
       ${itemsBlock}
       ${unpaid ? '' : payBar(o, wa, first, trackUrl)}
-      ${(!unpaid && (o.stage===1 || o.stage===2) && cp.ok) ? cpLine(myCp) : ''}
+      ${(!unpaid && (o.stage===1 || o.stage===2) && cp.ok && (!OLD_PAGE || myCp)) ? cpLine(myCp) : ''}
       ${rider}
       ${srcBlock(o)}
       ${unpaid ? payBlock : notify}
       ${acts ? `<div class="acts">${acts}</div>` : ''}
       ${!OLD_PAGE && runsShop && !unpaid && (o.stage === 1 || o.stage === 2) ? `<div class="acts"><a class="act" style="text-align:center;text-decoration:none" href="buying.html?pot=stock&order=${encodeURIComponent(o.order_number)}">🐟 Take fish from shop stock</a></div>` : ''}
-      ${OLD_PAGE && o.stage >= 1 && o.stage <= 3 ? `<div class="acts"><button type="button" class="act" data-back="${esc(o.order_number)}">↩ Move back to Dispatch</button></div>` : ''}
+      ${OLD_PAGE && o.stage >= 1 && o.stage <= 3 ? `<button type="button" class="link back-link" data-back="${esc(o.order_number)}">↩ Hand over to Dispatch instead</button>` : ''}
     </div>`;
   }
 }
 $('list').addEventListener('click', async e => {
   const b = e.target.closest('[data-back]'); if(!b) return;
+  if(!confirm(`Move ${b.dataset.back} to Dispatch?\n\nMohammed will see it there, and its payment will count as new money in the till. You can finish it here instead.`)) return;
   b.disabled = true;
   const { error } = await sb.rpc('mfm_old_order_return', { p_order: b.dataset.back });
   if(error){ b.disabled = false; note(error.message, 'err'); return; }
@@ -3235,6 +3253,8 @@ $('list').addEventListener('click', e=>{
   // Dispatch
   const d = e.target.closest('[data-d]');
   if(d){ openSheet(d.dataset.d); return; }
+  const pa = e.target.closest('[data-packall]');
+  if(pa){ packAll(pa.dataset.packall, pa); return; }
   // Delivery label
   const lbl = e.target.closest('[data-label]');
   if(lbl){ openLabel(lbl.dataset.label); return; }
