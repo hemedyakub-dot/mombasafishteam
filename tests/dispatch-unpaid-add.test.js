@@ -106,6 +106,7 @@ const card = (pg, no) => pg.locator('.order', { has: pg.locator('.ono', { hasTex
     ok(rows.length === 2 && /Red Snapper/.test(rows[0]) && /By the customer/.test(rows[0]) && /Octopus/.test(rows[1]) && /On Dispatch/.test(rows[1]), 'both added lines listed with who added them', rows);
     ok(await c.locator('[data-add="NRB-DEC 801"]').count() === 1 && /Add from the catalogue/i.test(await c.locator('[data-add]').innerText()), 'unpaid card has "Add from the catalogue"');
     if (process.env.SHOT) await c.screenshot({ path: process.env.SHOT });
+    if (process.env.SHOTLIST) await pg.screenshot({ path: process.env.SHOTLIST, fullPage: true });
 
     // add from the catalogue: no money fields, new RPC, payment message with the new total
     await c.locator('[data-add="NRB-DEC 801"]').click();
