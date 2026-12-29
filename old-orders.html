@@ -457,6 +457,26 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
 .ototal small{display:block;font-size:11.5px;color:var(--catch);margin-top:2px}
 .fadd{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:2px;background:rgba(255,184,77,.22);color:var(--catch);margin-left:7px;vertical-align:middle;white-space:nowrap}
 .seed-btn.add-fish{border-style:solid;border-color:rgba(255,184,77,.45);color:var(--catch)}
+/* Awaiting payment: items added after the order, and the customer switch (track_add_items_01) */
+.added-box{margin-top:8px;padding:9px 12px;border:1px solid var(--faint);border-radius:6px}
+.added-box.cust{border-color:rgba(255,184,77,.6);background:rgba(255,184,77,.07)}
+.ab-h{font-size:12.5px;font-weight:600;color:var(--dim);margin-bottom:4px}
+.added-box.cust .ab-h{color:var(--catch)}
+.ab-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px dashed var(--faint);font-size:13.5px}
+.ab-row:first-of-type{border-top:0}
+.ab-row span{flex:1;min-width:0}
+.ab-row small{display:block;font-size:11.5px;color:var(--dim)}
+.ab-x{flex-shrink:0;padding:6px 10px;border:1px solid rgba(255,107,90,.5);border-radius:6px;background:transparent;color:#ffb3a8;font-size:12px;cursor:pointer}
+.ab-x:disabled{opacity:.5}
+.tai{display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:11px 13px;border:1px solid rgba(127,212,193,.45);border-radius:8px;background:rgba(127,212,193,.06)}
+.tai.off{border-color:var(--faint);background:transparent}
+.tai-t{flex:1;min-width:0;font-size:13.5px;line-height:1.4}
+.tai-t small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}
+.tai-sw,.tai-st{flex-shrink:0;min-width:64px;padding:8px 12px;border-radius:100px;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.06em;text-align:center}
+.tai-sw{border:1px solid var(--foam);background:var(--foam);color:var(--abyss);cursor:pointer}
+.tai.off .tai-sw{background:transparent;color:var(--dim);border-color:var(--faint)}
+.tai-st{border:1px solid var(--faint);color:var(--dim)}
+#addMoney[hidden],#addUnpaidNote[hidden],#addTell[hidden],#addUndo[hidden]{display:none}
 .seed-btn.add-fish:hover{border-color:var(--catch);color:var(--catch);background:rgba(255,184,77,.08)}
 .src{margin-top:9px;font-size:13px;color:var(--dim);line-height:1.7}
 .src b{color:var(--sand);font-weight:600}
@@ -708,7 +728,7 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
 <div class="sheet" id="addSheet">
   <div class="sheet-in">
     <div id="addForm">
-      <h2>Add fish to this order</h2>
+      <h2 id="addTitle">Add fish to this order</h2>
       <div class="for" id="addFor"></div>
       <p class="chg-old" id="addNow"></p>
       <label for="addPick">Item (mombasafish.com catalogue)</label>
@@ -716,18 +736,21 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
       <label for="addQty" id="addQtyLbl">Quantity</label>
       <input id="addQty" type="number" inputmode="decimal" min="0.25" step="0.25">
       <div class="chg-sum" id="addSum">Choose the item.</div>
+      <div id="addMoney">
       <label for="addPaid">Extra money received (KES)</label>
       <input id="addPaid" type="number" inputmode="numeric" min="0" step="1">
       <label for="addRef">M-Pesa code (optional)</label>
       <input id="addRef" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. QK7A1B2C3D">
       <p class="opt">Add the fish once you have seen the customer's extra M-Pesa payment.</p>
+      </div>
+      <p class="opt" id="addUnpaidNote" hidden>Not paid yet: the line goes on the order and the customer pays the new total. Send the payment message after adding.</p>
       <div class="sheet-acts">
         <button class="ghost" id="addBack">Back</button>
         <button class="btn" id="addGo">Add fish</button>
       </div>
     </div>
     <div id="addDone" hidden>
-      <h2>Fish added</h2>
+      <h2 id="addDoneTitle">Fish added</h2>
       <div class="chg-sum" id="addDoneSum"></div>
       <a class="notify" id="addTell" target="_blank" rel="noopener">💬 Tell the customer on WhatsApp</a>
       <div class="sheet-acts"><button class="ghost" id="addUndo">Undo — remove it</button><button class="btn" id="addClose">Done</button></div>
@@ -1238,7 +1261,8 @@ async function load(){
   if(nums.length){
     try{
       const q = cols => sb.from('mfm_order_items').select(cols).in('order_number', nums).order('sort_order', { ascending:true });
-      let r = await q('id, order_number, item_name, qty, state, sort_order, added_at');
+      let r = await q('id, order_number, item_name, qty, state, sort_order, added_at, added_via');
+      if(r.error) r = await q('id, order_number, item_name, qty, state, sort_order, added_at');   // before track_add_items_01
       if(r.error) r = await q('id, order_number, item_name, qty, state, sort_order');   // before the add-fish update
       (r.data || []).forEach(function(it){
         if(!itemsByOrder[it.order_number]) itemsByOrder[it.order_number] = [];
@@ -1267,6 +1291,10 @@ async function load(){
     }catch(e){ payByOrder = {}; }
   }
   await loadCp();
+  try{   // customers adding items on their tracking link (track_add_items_01)
+    const { data: ts, error: tse } = await sb.rpc('mfm_track_add_items_state');
+    tai = (!tse && ts) ? ts : null;
+  }catch(e){ tai = null; }
   render();
 }
 
@@ -1410,6 +1438,56 @@ function render(){
   renderGrouped(orders.filter(sets[filter]));
 }
 
+/* ---------- Awaiting payment: customers add items on their tracking link (track_add_items_01) ---------- */
+let tai = null;   // { on, can_switch, catalogue_items, catalogue_ok_at, catalogue_error }
+function agoTxt(iso){
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+}
+function taiBar(){
+  if(!tai || OLD_PAGE) return '';
+  const cat = tai.catalogue_items
+    ? `Prices from the mombasafish.com catalogue (${tai.catalogue_items} items${tai.catalogue_ok_at ? ', copied ' + agoTxt(tai.catalogue_ok_at) : ''}).`
+    : 'The mombasafish.com catalogue has not been copied yet.';
+  const sw = tai.can_switch
+    ? `<button type="button" class="tai-sw" data-tai="${tai.on ? 'off' : 'on'}" aria-pressed="${tai.on}" title="${tai.on ? 'Turn off' : 'Turn on'}">${tai.on ? 'ON' : 'OFF'}</button>`
+    : `<span class="tai-st">${tai.on ? 'ON' : 'OFF'}</span>`;
+  return `<div class="tai ${tai.on ? 'on' : 'off'}"><div class="tai-t"><b>🛒 Customers can add items on their tracking link</b>
+    <small>${esc(cat)}${tai.catalogue_error ? ' Last copy failed: ' + esc(tai.catalogue_error) : ''} You get an email when a customer changes an order.</small></div>${sw}</div>`;
+}
+async function switchTai(btn){
+  const on = btn.dataset.tai === 'on';
+  if(!on && !confirm('Turn off adding items on the tracking link?\n\nCustomers will see the total to pay, but no catalogue.')) return;
+  btn.disabled = true;
+  const { data, error } = await sb.rpc('mfm_set_track_add_items', { p_on: on });
+  btn.disabled = false;
+  if(error){ note(error.message, 'err'); return; }
+  tai = data || tai; render();
+  note(on ? 'Customers can add items on their tracking link again.' : 'Adding items on the tracking link is off.');
+}
+// lines put on an unpaid order after it was placed, by the customer (tracking link) or on Dispatch
+function addedBlock(o, items){
+  const added = (items || []).filter(it => it.added_via);
+  if(!added.length) return '';
+  const cust = added.some(it => it.added_via === 'customer');
+  const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  return `<div class="added-box${cust ? ' cust' : ''}">
+    <div class="ab-h">${cust ? '🛒 The customer added items on the tracking link. Check the cooler box and delivery.' : 'Added after the order'}</div>
+    ${added.map(it => `<div class="ab-row"><span>${esc(it.item_name)}<small>${it.added_via === 'customer' ? 'By the customer' : 'On Dispatch'}${it.added_at ? ' · ' + when(it.added_at) : ''}</small></span>
+      <button type="button" class="ab-x" data-unrm="${Number(it.id)}" data-order="${esc(o.order_number)}">Remove</button></div>`).join('')}
+  </div>`;
+}
+async function removeUnpaidLine(btn){
+  const o = orders.find(x => x.order_number === btn.dataset.order);
+  const it = o && (itemsByOrder[o.order_number] || []).find(x => x.id === Number(btn.dataset.unrm));
+  if(!it || !confirm(`Remove this line from ${o.order_number}?\n\n${it.item_name}`)) return;
+  btn.disabled = true;
+  const { data, error } = await sb.rpc('mfm_unpaid_remove_item', { p_item: it.id });
+  if(error){ btn.disabled = false; note(error.message, 'err'); return; }
+  await load();
+  note(`${o.order_number}: line removed.${data && data.items_total != null ? ' Items total now ' + kes(Number(data.items_total)) + '.' : ''}`);
+}
+
 /* ---------- orders grouped by area: Mombasa, coast, Nairobi, around Nairobi, far upcountry ---------- */
 const ZONES = [
   { id:'msa',   name:'Mombasa',                   chip:'Mombasa' },
@@ -1441,9 +1519,10 @@ function renderGrouped(rows){
       ZONES.filter(z => by[z.id].length || zoneFilter === z.id).map(z =>
         `<button type="button" class="zchip z-${z.id} ${zoneFilter === z.id ? 'on' : ''}" data-zone="${z.id}" aria-pressed="${zoneFilter === z.id}">${z.chip} <b>${by[z.id].length}</b></button>`).join('')
     : '';
-  if(!rows.length){ $('list').innerHTML = '<div class="empty">Nothing here right now.</div>'; return; }
-  let html = (filter === 'todo' || filter === 'unpaid')
-    ? fishTally(rows.filter(o => zoneFilter === 'all' || zoneOf(o) === zoneFilter)) : '';
+  const top = filter === 'unpaid' ? taiBar() : '';
+  if(!rows.length){ $('list').innerHTML = top + '<div class="empty">Nothing here right now.</div>'; return; }
+  let html = top + ((filter === 'todo' || filter === 'unpaid')
+    ? fishTally(rows.filter(o => zoneFilter === 'all' || zoneOf(o) === zoneFilter)) : '');
   ZONES.filter(z => zoneFilter === 'all' || zoneFilter === z.id).forEach(z => {
     let list = by[z.id];
     if(!list.length) return;
@@ -1455,9 +1534,9 @@ function renderGrouped(rows){
     }
     html += `<div class="zone-h z-${z.id}">${z.name}<span class="zn">· ${list.length}</span>${towns ? `<span class="zc">${towns}</span>` : ''}</div>` + list.map(orderCard).join('');
   });
-  if(!html){
+  if(html === top){
     const z = ZONES.find(x => x.id === zoneFilter);
-    html = `<div class="empty">No ${z ? z.name : ''} orders in this tab.<br><button type="button" class="link" data-zone="all">Show all areas</button></div>`;
+    html = top + `<div class="empty">No ${z ? z.name : ''} orders in this tab.<br><button type="button" class="link" data-zone="all">Show all areas</button></div>`;
   }
   $('list').innerHTML = html;
 }
@@ -1609,7 +1688,10 @@ function orderCard(o){
     // Only shown for paid orders (unpaid shouldn't be sourced at all).
     let itemsBlock;
     if(unpaid){
-      itemsBlock = (o.items ? `<div class="items">${esc(o.items)}</div>${boxesInText(o.items)}` : '') + totalBlock(o, myItems);
+      const canAddUnpaid = !!tai && o.stage === 1 && !(payByOrder[o.order_number] || []).length;   // tai: the database has track_add_items_01
+      itemsBlock = (o.items ? `<div class="items">${esc(o.items)}</div>${boxesInText(o.items)}` : '') + totalBlock(o, myItems)
+        + addedBlock(o, myItems)
+        + (canAddUnpaid ? `<button class="seed-btn add-fish" data-add="${esc(o.order_number)}">＋ Add from the catalogue</button>` : '');
     } else if(myItems.length){
       const rows = myItems.map(it => {
         const [txt, cls2] = ITEM_STATE[it.state];
@@ -2065,7 +2147,7 @@ function totalBlock(o, items){
   const t = orderTotal(o, items), d = delivByOrder[o.order_number], ds = discByOrder[o.order_number], can = canSetDelivery(o);
   if(!t && !d && !ds && !can) return '';
   let h = '';
-  if(t) h += `<div class="otr"><span>Items total</span><div><b>${kes(t.total)}</b>${t.added ? `<small>incl. ${kes(t.added)} added on dispatch</small>` : ''}</div></div>`;
+  if(t) h += `<div class="otr"><span>Items total</span><div><b>${kes(t.total)}</b>${t.added ? `<small>incl. ${kes(t.added)} added after the order</small>` : ''}</div></div>`;
   if(d) h += `<div class="otr"><span>Delivery · ${esc(d.courier)}</span><div><b>${kes(d.charge_kes)}</b>${can ? `<button type="button" class="dl-btn" data-dl="${esc(o.order_number)}">Change</button>` : ''}</div></div>`;
   else if(can) h += `<div class="otr"><button type="button" class="dl-btn dl-add" data-dl="${esc(o.order_number)}">🚚 Add delivery cost</button></div>`;
   if(ds) h += `<div class="otr ot-disc"><span>Discount</span><div><b>− ${kes(ds.amount_kes)}</b>${can ? `<button type="button" class="dl-btn" data-ds="${esc(o.order_number)}">Change</button>` : ''}<small>${esc(ds.reason)}${ds.given_by ? ' · ' + esc(ds.given_by) : ''}${ds.note ? ' · ' + esc(ds.note) : ''}</small></div></div>`;
@@ -2667,6 +2749,11 @@ function addUpdate(){
   if(!(q > 0)){ sum.textContent = 'Enter the quantity.'; return; }
   if(!batchOk(p, q)){ sum.textContent = batchMsg(p); return; }
   const line = Math.round(q * p.price);
+  if(add.unpaid){
+    const tot0 = add.total != null ? `<br>Items total: ${kes(add.total)} → <b>${kes(add.total + line)}</b>` : '';
+    sum.innerHTML = `New line: <b>${esc(p.name)} — ${q} ${p.unit} — ${kes(line)}</b><br>${kes(p.price)} per ${p.unit === 'kg' ? 'kg' : 'piece'}${boxFor(p.name) ? `<br>${boxInline(p.name, q)}` : ''}${tot0}`;
+    return;
+  }
   if(!add.paidEdited) $('addPaid').value = line;
   const pv = $('addPaid').value.trim(), paid = pv === '' ? null : Number(pv);
   let money = '';
@@ -2680,8 +2767,15 @@ function addUpdate(){
 async function openAdd(order){
   const o = orders.find(x => x.order_number === order); if(!o) return;
   const t = orderTotal(o, itemsByOrder[order]);
-  add = { order, o, total: t ? t.total : null, paidEdited: false, done: null };
+  const unpaid = isUnpaid(o);
+  add = { order, o, total: t ? t.total : null, paidEdited: false, done: null, unpaid };
   $('addForm').hidden = false; $('addDone').hidden = true;
+  $('addTitle').textContent = unpaid ? 'Add an item · awaiting payment' : 'Add fish to this order';
+  $('addGo').textContent = unpaid ? 'Add item' : 'Add fish';
+  $('addMoney').hidden = unpaid; $('addUnpaidNote').hidden = !unpaid;
+  $('addDoneTitle').textContent = unpaid ? 'Item added' : 'Fish added';
+  $('addTell').textContent = '💬 Tell the customer on WhatsApp';
+  $('addUndo').hidden = false;
   $('addFor').textContent = `${o.order_number} · ${o.customer_name || 'Customer'}`;
   $('addNow').textContent = t ? `Items total now: ${kes(t.total)}` : '';
   $('addQty').value = ''; $('addPaid').value = ''; $('addRef').value = '';
@@ -2703,6 +2797,7 @@ async function submitAdd(){
   const q = Number($('addQty').value);
   if(!(q > 0) || q > 500 || (p.unit === 'pc' && q !== Math.floor(q))){ note(p.unit === 'pc' ? 'Enter whole pieces.' : 'Enter the kg.', 'err'); return; }
   if(!batchOk(p, q)){ note(batchMsg(p), 'err'); return; }
+  if(add.unpaid){ submitAddUnpaid(p, q); return; }
   const pv = $('addPaid').value.trim(), paid = pv === '' ? null : Number(pv);
   if(paid !== null && !(paid >= 0 && paid === Math.floor(paid))){ note('Enter the extra money received in whole shillings.', 'err'); return; }
   const ref = $('addRef').value.replace(/\s+/g, '').toUpperCase();
@@ -2728,10 +2823,29 @@ async function submitAdd(){
   await load();
   note(`＋ ${a.order}: ${p.name} added.`);
 }
+async function submitAddUnpaid(p, q){
+  const a = add, btn = $('addGo'); btn.disabled = true; btn.textContent = 'Saving…';
+  const { data, error } = await sb.rpc('mfm_unpaid_add_item', { p_order: a.order, p_name: p.name, p_unit: p.unit, p_qty: q, p_unit_price: p.price });
+  btn.disabled = false; btn.textContent = 'Add item';
+  if(error){ note(error.message, 'err'); return; }
+  a.done = data;
+  const total = data.items_total != null ? Number(data.items_total) : (a.total != null ? a.total + Number(data.line_kes) : null);
+  $('addDoneSum').innerHTML = `<b>${esc(data.line)}</b>` +
+    (total != null ? `<br>Items total now <b>${kes(total)}</b>${data.items_total_before != null ? ` (was ${kes(Number(data.items_total_before))})` : ''}` : '') +
+    '<br><span class="up">Not paid yet</span>: send the customer the new total.';
+  $('addUndo').hidden = !data.item_id;
+  $('addForm').hidden = true; $('addDone').hidden = false;
+  await load();
+  const o2 = orders.find(x => x.order_number === a.order) || a.o, pm = payMessage(o2), tel = waDigits(o2.contact);
+  $('addTell').textContent = `💬 Send the new total to ${pm.first || 'the customer'}`;
+  $('addTell').hidden = !tel; $('addTell').href = `https://wa.me/${tel}?text=${encodeURIComponent(pm.msg)}`;
+  note(`＋ ${a.order}: ${p.name} added.`);
+}
 async function undoAdd(){
   if(!add || !add.done) return;
   const a = add, btn = $('addUndo'); btn.disabled = true;
-  const { error } = await sb.rpc('mfm_undo_item_add', { p_item: a.done.item_id });
+  const { error } = a.unpaid ? await sb.rpc('mfm_unpaid_remove_item', { p_item: a.done.item_id })
+                             : await sb.rpc('mfm_undo_item_add', { p_item: a.done.item_id });
   btn.disabled = false;
   if(error){ note(error.message, 'err'); return; }
   closeAdd();
@@ -3201,6 +3315,11 @@ $('list').addEventListener('click', e=>{
     markPaid(paid.dataset.paid);
     return;
   }
+  // Awaiting payment: customer switch, take an added line off (track_add_items_01)
+  const tsw = e.target.closest('[data-tai]');
+  if(tsw){ e.stopPropagation(); switchTai(tsw); return; }
+  const unrm = e.target.closest('[data-unrm]');
+  if(unrm){ e.stopPropagation(); removeUnpaidLine(unrm); return; }
   // Add extra fish / where they found us
   const ad = e.target.closest('[data-add]');
   if(ad){ e.stopPropagation(); openAdd(ad.dataset.add); return; }

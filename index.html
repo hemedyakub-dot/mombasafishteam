@@ -242,6 +242,50 @@ h1{font-family:var(--display);font-size:clamp(20px,5vw,26px);letter-spacing:-.01
 }
 .pay-note strong{display:block;color:var(--catch);margin-bottom:6px;font-size:13px}
 .pay-note b{font-family:var(--mono);color:var(--foam);font-size:15px;letter-spacing:.05em}
+/* awaiting payment: what to pay, and adding items from the mombasafish.com catalogue (track_add_items_01) */
+.pay-sum{margin:2px 0 10px;padding:6px 0 4px;border-top:1px dashed rgba(242,237,227,.22);border-bottom:1px dashed rgba(242,237,227,.22)}
+.pay-sum div{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;color:#cfdcda}
+.pay-sum div span:last-child{font-family:var(--mono);color:var(--sand);white-space:nowrap}
+.pay-sum div span.tbc{font-family:var(--body);color:var(--sand-dim);font-size:12.5px;white-space:normal;text-align:right}
+.pay-sum .tot{margin-top:3px;padding-top:6px;border-top:1px solid rgba(242,237,227,.18);font-weight:600;color:var(--sand)}
+.pay-sum .tot span:last-child{color:var(--catch);font-size:16px}
+.shop{margin:14px 0 8px;padding:15px;border:1px solid rgba(127,212,193,.45);border-radius:6px;background:rgba(127,212,193,.06)}
+.shop.hidden{display:none}
+.shop-hd{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--foam)}
+.shop-sub{font-size:13.5px;color:#cfdcda;margin:6px 0 12px;line-height:1.5}
+.shop-open{width:100%;padding:13px;background:var(--foam);color:var(--abyss);border:1px solid var(--foam);border-radius:3px;font-family:var(--display);font-size:13px;letter-spacing:.05em;cursor:pointer}
+.shop-open[aria-expanded="true"]{background:transparent;color:var(--foam)}
+.shop-open:focus-visible,.ci-add:focus-visible,.ci-go:focus-visible,.step:focus-visible,.brm:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+.shop-panel{margin-top:12px}
+.shop-panel.hidden{display:none}
+.shop-q{width:100%;padding:12px 13px;background:rgba(3,42,46,.62);border:1px solid var(--sand-faint);border-radius:3px;color:var(--sand);font-family:var(--body);font-size:16px}
+.shop-q:focus{outline:none;border-color:var(--foam)}
+.shop-grp{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--sand-dim);margin:16px 0 7px}
+.ci{border:1px solid rgba(242,237,227,.12);border-radius:6px;padding:10px 11px;margin-bottom:7px}
+.ci.open{border-color:rgba(127,212,193,.6);background:rgba(127,212,193,.08)}
+.ci-row{display:flex;align-items:center;gap:10px}
+.ci-t{flex:1;min-width:0}
+.ci-n{display:block;font-size:14px;font-weight:500;line-height:1.35}
+.ci-p{display:block;font-family:var(--mono);font-size:12.5px;color:var(--catch);margin-top:3px}
+.ci-p i{font-style:normal;color:var(--sand-dim)}
+.ci-add{flex-shrink:0;padding:9px 12px;border:1px solid var(--foam);border-radius:3px;background:transparent;color:var(--foam);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.ci-q{display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap}
+.step{width:42px;height:42px;border-radius:50%;border:1px solid var(--sand-faint);background:rgba(3,42,46,.5);color:var(--sand);font-size:20px;line-height:1;cursor:pointer}
+.ci-v{min-width:66px;text-align:center;font-family:var(--mono);font-size:15px}
+.ci-go{flex:1 1 170px;padding:12px;border:none;border-radius:3px;background:var(--catch);color:var(--abyss);font-family:var(--display);font-size:12.5px;letter-spacing:.03em;cursor:pointer}
+.ci-x{flex:0 0 auto;padding:11px 10px;border:none;background:transparent;color:var(--sand-dim);font-size:13px;cursor:pointer;text-decoration:underline}
+.ci-go:disabled,.step:disabled,.ci-x:disabled{opacity:.55;cursor:default}
+.shop-nt{font-size:12.5px;color:var(--sand-dim);margin-top:12px;line-height:1.5}
+.shop-err{font-size:13.5px;color:#ffb3a8;margin-top:10px;line-height:1.5}
+.bitem .bname{min-width:0}
+.bmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:7px}
+.btag{display:inline-block;padding:2px 8px;border-radius:100px;background:rgba(255,184,77,.18);color:var(--catch);font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.brm{flex-shrink:0;padding:7px 9px;border:1px solid rgba(255,107,90,.65);border-radius:3px;background:transparent;color:#ffb3a8;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;cursor:pointer}
+.brm.arm{background:var(--coral);color:#fff;border-color:var(--coral)}
+.brm:disabled{opacity:.6}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);width:max-content;max-width:min(560px,calc(100% - 32px));padding:12px 16px;border-radius:6px;background:#0b3d40;border:1px solid var(--foam);color:var(--sand);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:var(--coral);background:#3c1412}
 .badge.done{background:var(--foam);color:var(--abyss)}
 .badge.void{background:var(--coral);color:#fff}
 
@@ -489,6 +533,7 @@ h1{font-family:var(--display);font-size:clamp(20px,5vw,26px);letter-spacing:-.01
           <dl>
             <div class="row"><dt>Mzigo · Your catch</dt><dd id="rItems"></dd></div>
             <div id="rBasket" class="basket" style="display:none"></div>
+            <div id="rShop" class="shop hidden"></div>
             <div class="row"><dt>Simu · Contact</dt><dd id="rPhone"></dd></div>
             <div class="row"><dt>Inakwenda · Destination</dt><dd id="rDest"></dd></div>
             <div class="row"><dt>Tarehe · Ordered</dt><dd id="rDate"></dd></div>
@@ -506,6 +551,7 @@ h1{font-family:var(--display);font-size:clamp(20px,5vw,26px);letter-spacing:-.01
   </main>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/kmap.js?v=1" async id="kmapjs"></script>
 <script type="module">
 
@@ -616,13 +662,15 @@ function drawChain(stage){
   }).join('');
 }
 
-async function track(){
+async function track(quiet){
+  quiet = quiet === true;   // true: refresh after adding or removing an item, without hiding the ticket
   const o = $('ord').value, c = $('code').value;
-  $('result').classList.remove('on');
+  if(!quiet) $('result').classList.remove('on');
   $('miss').classList.remove('on');
   if(!tidy(o) || !tidy(c)){ showMiss('Enter both your order number and tracking code.'); return; }
 
-  const btn = $('go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Checking…';
+  const btn = $('go'), label = btn.textContent;
+  if(!quiet){ btn.disabled = true; btn.textContent = 'Checking…'; }
 
   let B = null, err = null;
   try{
@@ -636,7 +684,7 @@ async function track(){
     }
   }catch(e){ err = e; }
 
-  btn.disabled = false; btn.textContent = label;
+  if(!quiet){ btn.disabled = false; btn.textContent = label; }
 
   if(err){
     showMiss(/too many/i.test(err.message || '') ? err.message : 'Could not reach the tracker just now. Check your connection and try again.');
@@ -657,7 +705,8 @@ async function track(){
   $('rName').textContent  = name ? `${name}'s order` : 'Your order';
 
   // Honest basket: if this order has per-item tracking, show each fish's state.
-  renderBasket(Array.isArray(B.items) ? B.items : []);
+  renderBasket(Array.isArray(B.items) ? B.items : [], !!(B.shop && B.shop.open));
+  renderShop(B);
 
   $('rItems').textContent = hit.items || '—';
   $('rPhone').innerHTML   = hit.contact
@@ -721,12 +770,7 @@ async function track(){
          <div class="rail"><div class="dot"></div></div>
          <div><div class="stage-sw">${s.sw}</div><div class="stage-en">${s.en}</div></div><span></span>
        </div>`).join('');
-    $('rExtra').innerHTML =
-      `<div class="pay-note">
-         <strong>Lipa kukamilisha oda yako · Pay to confirm your order</strong>
-         Lipa na M-Pesa — Buy Goods Till <b>4515459</b> (Hemed Yakub Hanzuan).
-         Ukisha lipa, oda yako itathibitishwa hapa moja kwa moja.
-       </div>`;
+    $('rExtra').innerHTML = payNote(B.shop, dt);
     $('rExtra').classList.remove('hidden');
   } else if(hit.stage === -1){
     b.className = 'badge void'; b.textContent = 'Imesitishwa';
@@ -850,7 +894,7 @@ function renderRefund(r, hit){
   tick(); window.__rfT = setInterval(tick, 1000);
 }
 
-function renderBasket(items){
+function renderBasket(items, canRemove){
   const box = document.getElementById('rBasket');
   const line = document.getElementById('rItems');
   if(!items.length){ box.style.display='none'; line.style.display=''; return; }
@@ -865,10 +909,15 @@ function renderBasket(items){
   };
   const rows = items.map(it=>{
     const [sw,en,cls,dot] = IST[it.state] || IST[0];
+    const tag = it.added_via === 'customer' ? '<span class="btag">Umeongeza · you added</span>'
+              : it.added_via === 'dispatch' ? '<span class="btag">Imeongezwa · added</span>' : '';
+    const rm = canRemove && it.added_via === 'customer' && it.id
+      ? `<button type="button" class="brm" data-rm="${Number(it.id)}">✕ Ondoa · Remove</button>` : '';
+    const meta = (tag || rm) ? `<span class="bmeta">${tag}${rm}</span>` : '';
     return `<div class="bitem ${cls}">
       <span class="bdot">${dot}</span>
-      <span class="bname">${it.item_name}</span>
-      <span class="bstate"><b>${sw}</b><i>${en}</i></span>
+      <span class="bname">${escH(it.item_name)}${meta}</span>
+      ${rm ? '' : `<span class="bstate"><b>${sw}</b><i>${en}</i></span>`}
     </div>`;
   }).join('');
   const summary = atSea > 0
@@ -876,6 +925,160 @@ function renderBasket(items){
     : `<div class="bsum done">✓ Vyote vimewekwa barafu · Everything iced, packed & ready</div>`;
   box.innerHTML = `<div class="btitle">Mzigo wako · item by item</div>${rows}${summary}`;
 }
+
+/* ---------- awaiting payment: what to pay, and adding items from the mombasafish.com catalogue (track_add_items_01) ---------- */
+function escH(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function KES(n){ return 'KES\u00a0' + Math.round(Number(n) || 0).toLocaleString('en-KE'); }
+const SHOP = { open: false, autoOpen: /^#add$/i.test(location.hash), cat: null, q: '', pick: null, qty: 0, busy: false };
+
+function payNote(shop, dt){
+  let sum = '';
+  if(shop && shop.items_kes != null){
+    const rows = [`<div><span>Bidhaa · Items</span><span>${KES(shop.items_kes)}</span></div>`];
+    if(shop.delivery_kes != null) rows.push(`<div><span>Usafiri · Delivery${shop.courier ? ' · ' + escH(shop.courier) : ''}</span><span>${KES(shop.delivery_kes)}</span></div>`);
+    else if(dt !== 'pickup') rows.push(`<div><span>Usafiri · Delivery</span><span class="tbc">itathibitishwa · to be confirmed</span></div>`);
+    if(Number(shop.discount_kes) > 0) rows.push(`<div><span>Punguzo · Discount</span><span>− ${KES(shop.discount_kes)}</span></div>`);
+    if(shop.delivery_kes != null || dt === 'pickup') rows.push(`<div class="tot"><span>Jumla ya kulipa · Total to pay</span><span>${KES(shop.total_kes)}</span></div>`);
+    sum = `<div class="pay-sum">${rows.join('')}</div>`;
+  }
+  return `<div class="pay-note">
+         <strong>Lipa kukamilisha oda yako · Pay to confirm your order</strong>${sum}
+         Lipa na M-Pesa — Buy Goods Till <b>4515459</b> (Hemed Yakub Hanzuan).
+         Ukisha lipa, oda yako itathibitishwa hapa moja kwa moja.
+       </div>`;
+}
+
+let toastT = null;
+function toast(text, ok){
+  const t = $('toast'); t.textContent = text; t.className = 'toast on' + (ok ? '' : ' err');
+  clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast' + (ok ? '' : ' err'); }, ok ? 4000 : 7000);
+}
+
+function renderShop(B){
+  const box = $('rShop'), shop = B && B.shop;
+  if(!shop || !shop.open){ box.classList.add('hidden'); box.innerHTML = ''; SHOP.open = false; SHOP.cat = null; SHOP.pick = null; return; }
+  if(SHOP.autoOpen){   // the website's tracking page sends customers here with #add
+    SHOP.autoOpen = false; SHOP.open = true;
+    setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="shop-hd">Ongeza bidhaa · Add more items</div>
+    <p class="shop-sub">Bado hujalipa, kwa hivyo unaweza kuongeza bidhaa kutoka katalogi yetu. · You have not paid yet, so you can still add items from our catalogue.</p>
+    <button type="button" class="shop-open" id="shopOpen" aria-expanded="${SHOP.open}" aria-controls="shopPanel">${SHOP.open ? 'Funga katalogi · Close' : '＋ Ongeza bidhaa · Add items'}</button>
+    <div class="shop-panel${SHOP.open ? '' : ' hidden'}" id="shopPanel">
+      <input class="shop-q" id="shopQ" type="search" placeholder="Tafuta · Search: prawns, tuna, honey…" autocomplete="off" aria-label="Search the catalogue">
+      <div id="shopList"><p class="shop-nt">Inapakia katalogi… · Loading the catalogue…</p></div>
+      <p class="shop-nt">Bei ni za mombasafish.com. Tutaangalia boksi la barafu na usafiri, na tutakujulisha vikibadilika. · Prices are from mombasafish.com. We will check the cooler box and delivery and let you know if they change.</p>
+    </div>`;
+  $('shopQ').value = SHOP.q;
+  if(SHOP.open) openCat();
+}
+async function loadCat(){
+  if(SHOP.cat) return SHOP.cat;
+  const r = await rpc('mfm_track_catalogue', { p_order: $('ord').value, p_code: $('code').value });
+  if(!r || !r.found) throw new Error('We could not find this order. Check the order number and tracking code.');
+  if(!r.open) throw new Error('Items cannot be added to this order here any more. Message us on WhatsApp 0113 286 336.');
+  SHOP.cat = { items: Array.isArray(r.items) ? r.items : [], left: Number(r.lines_left) || 0,
+               maxKg: Number(r.max_kg) || 50, maxPc: Number(r.max_pc) || 100 };
+  return SHOP.cat;
+}
+async function openCat(){
+  try { await loadCat(); drawCat(); }
+  catch(e){ const l = $('shopList'); if(l) l.innerHTML = `<p class="shop-err">${escH(e.message)}</p>`; }
+}
+/* half a kilo is the smallest we pack; prawns go in whole 2 kg batches (same steps as the website basket) */
+const stepOf = it => Number(it.batch) || (it.unit === 'kg' ? 0.5 : 1);
+const maxOf = it => { const s = stepOf(it); return Math.floor((it.unit === 'kg' ? SHOP.cat.maxKg : SHOP.cat.maxPc) / s + 1e-9) * s; };
+const qtyTxt = (it, q) => (Math.round(q * 100) / 100) + (it.unit === 'kg' ? ' kg' : (q === 1 ? ' pc' : ' pcs'));
+const pickedItem = () => SHOP.cat ? SHOP.cat.items.find(x => x.name === SHOP.pick) || null : null;
+function drawCat(){
+  const list = $('shopList'); if(!list || !SHOP.cat) return;
+  if(SHOP.cat.left <= 0){ list.innerHTML = '<p class="shop-err">Umeongeza bidhaa 15 tayari · You have added 15 items here already. Message us on WhatsApp 0113 286 336 for more.</p>'; return; }
+  const q = SHOP.q.trim().toLowerCase();
+  const items = SHOP.cat.items.filter(it => !q || String(it.name).toLowerCase().includes(q));
+  if(!items.length){ list.innerHTML = '<p class="shop-nt">Hakuna kinacholingana · Nothing matches that search.</p>'; return; }
+  const groups = [
+    ['Kwa kilo · By the kg', items.filter(it => it.unit === 'kg' && !it.cooler)],
+    ['Boksi na pakiti · Boxes and packs', items.filter(it => it.unit !== 'kg' && !it.cooler)],
+    ['Boksi la barafu · Cooler boxes', items.filter(it => it.cooler)]
+  ];
+  const b = SHOP.busy ? ' disabled' : '';
+  list.innerHTML = groups.filter(g => g[1].length).map(([title, arr]) => `<div class="shop-grp">${title}</div>` + arr.map(it => {
+    const open = SHOP.pick === it.name;
+    return `<div class="ci${open ? ' open' : ''}">
+      <div class="ci-row"><div class="ci-t"><span class="ci-n">${escH(it.name)}</span>
+        <span class="ci-p">${KES(it.price)} <i>/ ${it.unit === 'kg' ? 'kg' : 'pc'}${it.batch ? ` · ${it.batch} kg batches` : ''}</i></span></div>
+        ${open ? '' : `<button type="button" class="ci-add" data-ci="${SHOP.cat.items.indexOf(it)}">Ongeza · Add</button>`}</div>
+      ${open ? `<div class="ci-q">
+        <button type="button" class="step" data-qd="-1" aria-label="Less"${b}>−</button>
+        <span class="ci-v" aria-live="polite">${qtyTxt(it, SHOP.qty)}</span>
+        <button type="button" class="step" data-qd="1" aria-label="More"${b}>+</button>
+        <button type="button" class="ci-go" data-cgo${b}>${SHOP.busy ? 'Inaongeza… · Adding…' : `Ongeza · Add ${KES(SHOP.qty * it.price)}`}</button>
+        <button type="button" class="ci-x" data-cx${b}>Ghairi · Cancel</button>
+      </div>` : ''}
+    </div>`;
+  }).join('')).join('');
+}
+async function addPicked(){
+  const it = pickedItem(); if(!it || SHOP.busy) return;
+  SHOP.busy = true; drawCat();
+  let r = null, err = null;
+  try { r = await rpc('mfm_track_add_item', { p_order: $('ord').value, p_code: $('code').value, p_name: it.name, p_qty: SHOP.qty }); }
+  catch(e){ err = e; }
+  SHOP.busy = false;
+  if(err || !r || !r.ok){
+    drawCat();
+    toast(err ? err.message : 'We could not add it. Check the order number and tracking code, then try again.', false);
+    return;
+  }
+  SHOP.pick = null; SHOP.cat = null;   // reload: how many more lines can be added
+  toast(`✓ Imeongezwa · Added: ${r.line}` + (r.items_total != null ? ` — Bidhaa sasa · Items now ${KES(r.items_total)}` : ''), true);
+  await track(true);
+}
+$('rShop').addEventListener('click', e => {
+  const ob = e.target.closest('#shopOpen');
+  if(ob){
+    SHOP.open = !SHOP.open; SHOP.pick = null;
+    ob.setAttribute('aria-expanded', String(SHOP.open));
+    ob.textContent = SHOP.open ? 'Funga katalogi · Close' : '＋ Ongeza bidhaa · Add items';
+    $('shopPanel').classList.toggle('hidden', !SHOP.open);
+    if(SHOP.open) openCat();
+    return;
+  }
+  const add = e.target.closest('[data-ci]');
+  if(add){ const it = SHOP.cat && SHOP.cat.items[Number(add.dataset.ci)]; if(!it) return; SHOP.pick = it.name; SHOP.qty = Number(it.batch) || 1; drawCat(); return; }
+  const qd = e.target.closest('[data-qd]');
+  if(qd){
+    const it = pickedItem(); if(!it) return;
+    const s = stepOf(it);
+    SHOP.qty = Math.min(maxOf(it), Math.max(s, Math.round((SHOP.qty + s * Number(qd.dataset.qd)) * 100) / 100));
+    drawCat(); return;
+  }
+  if(e.target.closest('[data-cx]')){ SHOP.pick = null; drawCat(); return; }
+  if(e.target.closest('[data-cgo]')) addPicked();
+});
+$('rShop').addEventListener('input', e => { if(e.target.id === 'shopQ'){ SHOP.q = e.target.value; drawCat(); } });
+/* the customer's own additions: two taps to remove one */
+$('rBasket').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rm]'); if(!b || b.disabled) return;
+  if(!b.classList.contains('arm')){
+    b.classList.add('arm'); b.textContent = 'Gusa tena · Tap again';
+    setTimeout(() => { if(b.isConnected && b.classList.contains('arm') && !b.disabled){ b.classList.remove('arm'); b.textContent = '✕ Ondoa · Remove'; } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = 'Inaondoa…';
+  let r = null, err = null;
+  try { r = await rpc('mfm_track_remove_item', { p_order: $('ord').value, p_code: $('code').value, p_item: Number(b.dataset.rm) }); }
+  catch(x){ err = x; }
+  if(err || !r || !r.ok){
+    b.disabled = false; b.classList.remove('arm'); b.textContent = '✕ Ondoa · Remove';
+    toast(err ? err.message : 'We could not remove it. Try again.', false);
+    return;
+  }
+  SHOP.cat = null;
+  toast(`Imeondolewa · Removed: ${r.removed}` + (r.items_total != null ? ` — Bidhaa sasa · Items now ${KES(r.items_total)}` : ''), true);
+  await track(true);
+});
 
 function showMiss(msg){
   const m = $('miss');
@@ -885,7 +1088,7 @@ function showMiss(msg){
   m.classList.add('on');
 }
 
-$('go').addEventListener('click', track);
+$('go').addEventListener('click', () => track());
 ['ord','code'].forEach(id => $(id).addEventListener('keydown', e => { if(e.key==='Enter') track(); }));
 
 /* Customer confirms receipt. Two taps, so a stray thumb doesn't close an order. */
