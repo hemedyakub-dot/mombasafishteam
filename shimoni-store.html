@@ -19,6 +19,7 @@
     <div class="card" id="way"></div>
     <h2>In Shimoni now</h2>
     <form class="card" id="store"></form>
+    <h2>Used for customer orders</h2><div class="card" id="ords"></div>
     <h2>History</h2><div class="card" id="log"></div>
     <section class="guide"><h2>How this works · Jinsi inavyofanya kazi</h2><div class="card"><ol style="margin:0;padding-left:20px">
       <li>Everything bought in Shimoni on the Buying page comes into this store by itself.<span class="sw">Kila kinachonunuliwa Shimoni kwenye ukurasa wa Buying kinaingia hapa chenyewe.</span></li>
@@ -40,6 +41,7 @@ function draw(){
   $('store').innerHTML = have.length ? `<div class="row"><b>Worth, at the price paid</b><b>${kes(total)}</b></div><div class="sub" style="margin-bottom:6px">Write the kilos to send, then tap the button below.</div>` + have.map(s => `<div class="ent st"><label for="s${s.id}" style="margin:0"><b>${esc(s.name)}</b><span class="sub" style="display:block">${n(s.left_qty)} ${s.unit} here · ${n(s.shop)} in the shop</span></label><input id="s${s.id}" data-id="${s.id}" type="number" inputmode="decimal" min="0" max="${n(s.left_qty)}" step="any" placeholder="${s.unit}">
       <div class="btns"><button type="button" class="small" data-all="${s.id}">Send all</button>${D.owner ? `<button type="button" class="small" data-count="${s.id}">Correct kilos</button>` : ''}</div></div>`).join('') + `<label for="note">Note (rider, bus, box)</label><input id="note" maxlength="120" autocomplete="off"><button class="go" id="send">Send to Mombasa</button>` : '<div class="sub">The store is empty. Record what you buy in Shimoni on the Buying page.</div>';
   if(none.length) $('store').insertAdjacentHTML('beforeend', `<div class="sub" style="margin-top:10px">Finished: ${none.map(s => esc(s.name)).join(', ')}</div>`);
+  $('ords').innerHTML = (D.orders || []).length ? D.orders.map(o => `<div class="ent"><div class="row"><span class="w">${esc(o.name)}</span><b>${n(o.qty)} ${esc(o.unit)}</b></div><div class="sub">${esc(o.order)} · ${day(o.on)} · by ${esc(o.by)}</div></div>`).join('') : '<div class="sub">Fish taken for orders on Dispatch shows here.</div>';
   $('log').innerHTML = D.log.length ? D.log.map(l => { const gap = l.kind === 'send' && l.got != null ? n(l.qty - l.got) : 0; return `<div class="ent ${l.voided ? 'off' : ''}"><div class="row"><span class="w">${esc(l.name)}</span><b>${l.kind === 'count' && l.qty > 0 ? '+' : ''}${n(l.qty)} ${l.unit}</b></div><div class="sub">${day(l.on)} · ${l.kind === 'send' ? `sent by ${esc(l.by)}${l.got != null ? `, received ${n(l.got)} by ${esc(l.got_by)}` : ''}` : `corrected by ${esc(l.by)}: ${esc(l.note)}`}${gap > 0 ? (gap <= l.qty * .03 ? ` · ${gap} ${l.unit} drip loss` : ` <span class="bad">⚠ ${gap} ${l.unit} missing</span>`) : ''}</div>${l.voided ? `<div class="sub">Cancelled: ${esc(l.void_reason)}</div>` : l.kind === 'send' || D.owner ? `<div class="btns"><button type="button" class="small" data-x="${l.id}">Undo</button></div>` : ''}</div>`; }).join('') : '<div class="sub">Nothing yet.</div>';
 }
 const put = (d, text) => { if(d){ D = d; draw(); msg(text); } return !!d; };

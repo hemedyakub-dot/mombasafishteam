@@ -866,6 +866,18 @@ select.catpick{width:100%;padding:13px 12px;background:rgba(3,42,46,.78);border:
 </div>
 
 <!-- Discount on an order -->
+<div class="sheet" id="fsSheet">
+  <div class="sheet-in">
+    <h2>Fish for this order</h2>
+    <div class="for" id="fsFor"></div>
+    <p class="opt">Tap where each fish came from. The kilos leave that stock, and the order carries their cost.</p>
+    <div id="fsTaken"></div>
+    <div id="fsLines"></div>
+    <p class="opt" style="margin-top:14px"><a id="fsBuy" style="color:var(--foam)" href="buying.html">Bought fish for this order, or paid transport? Record it on Buying</a></p>
+    <div class="sheet-acts"><button class="ghost" id="fsBack">Close</button><button class="btn" id="fsGo">Save</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="dsSheet">
   <div class="sheet-in">
     <h2>Discount</h2>
@@ -1187,7 +1199,7 @@ async function boot(){
   document.querySelectorAll('.shop-only').forEach(el => el.classList.toggle('hidden', !runsShop));
   await load();
 }
-let isOwner = false, runsShop = false;
+let isOwner = false, runsShop = false, takenByOrder = {}, takenOk = false;
 
 let itemsByOrder = {}, srcByOrder = {}, delivByOrder = {}, discByOrder = {}, payByOrder = {}, rates = [];
 
@@ -1256,6 +1268,11 @@ async function load(){
   }catch(e){ refundsOk = false; refundsBoard = { claims: [], orders: [] }; }
   refreshRefundsTab();
   oldSummary();
+  takenByOrder = {}; takenOk = false;
+  if(runsShop && !OLD_PAGE) try{
+    const { data: tk, error: tke } = await sb.rpc('mfm_orders_taken');
+    if(!tke && Array.isArray(tk)){ takenOk = true; tk.forEach(t => { (takenByOrder[t.order] = takenByOrder[t.order] || []).push(t); }); }
+  }catch(e){}
   try{
     const { data: rr, error: re } = await sb.from('mfm_delivery_rates').select('id, courier, county, charge_kes, note, updated_by, updated_at').eq('active', true).order('courier').order('county', { nullsFirst: false });
     rates = re ? [] : (rr || []);
@@ -1754,7 +1771,7 @@ function orderCard(o){
       ${srcBlock(o)}
       ${unpaid ? payBlock : notify}
       ${acts ? `<div class="acts">${acts}</div>` : ''}
-      ${!OLD_PAGE && runsShop && !unpaid && (o.stage === 1 || o.stage === 2) ? `<div class="acts"><a class="act" style="text-align:center;text-decoration:none" href="buying.html?pot=stock&order=${encodeURIComponent(o.order_number)}">🐟 Take fish from shop stock</a></div>` : ''}
+      ${!OLD_PAGE && runsShop && !unpaid && takenOk && o.stage >= 1 && o.stage <= 4 ? stockLine(o) : ''}
       ${OLD_PAGE && o.stage >= 1 && o.stage <= 3 ? `<button type="button" class="link back-link" data-back="${esc(o.order_number)}">↩ Hand over to Dispatch instead</button>` : ''}
     </div>`;
   }
@@ -2238,6 +2255,75 @@ async function removePayment(id, order, btn){
   await load();
   note(`Removed the ${kes(r.amount_kes)} payment on ${order}.`);
 }
+
+/* ---------- fish for an order: normally from Shimoni, sometimes from the shop (mfm_order_take) ---------- */
+const kgn = x => +Number(x).toFixed(2);
+const FROM = t => t.pot === 'stock' ? (t.place === 'shimoni' ? 'Shimoni' : 'shop') : 'bought for it';
+function stockLine(o){
+  const t = takenByOrder[o.order_number] || [];
+  const sum = t.length ? `<div class="items-progress">🐟 ${t.map(x => `${esc(x.name)} ${kgn(x.qty)} ${esc(x.unit || 'kg')} (${FROM(x)})`).join(' · ')}</div>` : '';
+  if(o.stage === 4 && !t.length) return '';
+  const warn = !t.length && o.stage >= 2 ? ' ⚠ not recorded yet' : '';
+  return sum + `<div class="acts"><button type="button" class="act" data-takefish="${esc(o.order_number)}">🐟 ${t.length ? 'Change fish taken' : 'Take fish from stock' + warn}</button></div>`;
+}
+let fs = null;
+async function openFish(order, btn){
+  if(btn) btn.disabled = true;
+  const { data, error } = await sb.rpc('mfm_order_stock', { p_order: order });
+  if(btn) btn.disabled = false;
+  if(error){ note(error.message, 'err'); return; }
+  const o = orders.find(x => x.order_number === order);
+  fs = { order, id: crypto.randomUUID() };
+  $('fsFor').textContent = `${order} · ${(o && o.customer_name) || 'Customer'}`;
+  $('fsBuy').href = 'buying.html?pot=prepay&order=' + encodeURIComponent(order);
+  fsLoad(data); $('fsSheet').classList.add('on');
+}
+function fsLoad(d){
+  fs.d = d;
+  const done = new Set(d.taken.map(t => t.item).filter(Boolean));
+  fs.lines = [];   // filled one by one: each line looks at what the lines before it take
+  d.lines.filter(l => !done.has(l.item)).forEach(l => { const x = { item: l.item, text: l.text, pid: l.pid, qty: l.qty, from: '' }; fs.lines.push(x); fsPick(x); });
+  fsDraw();
+}
+const fsProd = l => fs.d.products.find(p => p.id === l.pid);
+// kilos of a product already chosen on other lines from the same place
+const fsUsed = (l, from) => fs.lines.filter(x => x !== l && x.pid === l.pid && x.from === from).reduce((s, x) => s + Number(x.qty || 0), 0);
+const fsLeft = (l, from) => { const p = fsProd(l); return p ? Number(p[from]) - fsUsed(l, from) : 0; };
+function fsPick(l){ const p = fsProd(l), q = Number(l.qty); l.from = !p || !(q > 0) ? '' : fsLeft(l, 'shimoni') >= q ? 'shimoni' : fsLeft(l, 'shop') >= q ? 'shop' : ''; }
+function fsDraw(){
+  $('fsTaken').innerHTML = fs.d.taken.length ? `<label>Already taken</label>` + fs.d.taken.map(t => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0"><span>${esc(t.name)} ${kgn(t.qty)} ${esc(t.unit || 'kg')}<br><small class="opt">${t.pot === 'stock' ? 'from ' + FROM(t) : FROM(t)} · ${kes(t.kes)} cost · ${esc(t.by)}</small></span>${t.pot === 'stock' ? `<button type="button" class="ghost" data-fsrm="${t.id}">Put back</button>` : ''}</div>`).join('') : '';
+  $('fsLines').innerHTML = fs.lines.map((l, i) => { const p = fsProd(l), u = p ? p.unit : 'kg', B = (k, t) => `<button type="button" data-fsfrom="${k}" data-i="${i}" class="${l.from === k ? 'on' : ''}">${t}</button>`;
+    return `<div data-fsl="${i}" style="border-top:1px solid rgba(242,237,227,.14);margin-top:12px;padding-top:10px"><b>${esc(l.text.split(' — ').slice(0, 2).join(' · '))}</b>
+      ${l.pid && !l.edit ? '' : `<label>Which stock item?</label><select data-fsp="${i}" style="width:100%;padding:12px;margin:6px 0 10px;background:#062f33;color:var(--sand);border:1px solid var(--faint);border-radius:3px;font:inherit"><option value="">Not in our stock list</option>${fs.d.products.filter(x => x.shimoni > 0 || x.shop > 0 || x.id === l.pid).map(x => `<option value="${x.id}" ${x.id === l.pid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}
+      ${p ? `<div style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="number" inputmode="decimal" min="0" step="any" data-fsq="${i}" value="${l.qty ?? ''}" style="width:110px" aria-label="Kilos of ${esc(p.name)}"> ${esc(u)} of ${esc(p.name)}</div>
+      <div class="seg3" role="group" aria-label="Where it came from">${B('shimoni', `Shimoni · ${kgn(p.shimoni)}`)}${B('shop', `Shop · ${kgn(p.shop)}`)}${B('', 'Neither')}</div><div class="opt" data-fsn>${fsNote(l)}</div>` : '<div class="opt">Not taken from stock. If you bought it for this order, record it on Buying.</div>'}</div>`; }).join('') || '<p class="opt">Every line of this order is recorded.</p>';
+  fsBtn();
+}
+function fsNote(l){ const p = fsProd(l); if(!p) return ''; const q = Number(l.qty);
+  if(!l.from) return q > 0 && p.shimoni < q && p.shop < q ? 'Not enough in stock. If you bought it for this order, record it on Buying.' : 'Nothing will be taken from stock.';
+  return q > fsLeft(l, l.from) + 1e-9 ? `<span style="color:var(--coral)">Only ${kgn(fsLeft(l, l.from))} ${esc(p.unit)} there.</span>` : ''; }
+const fsReady = () => fs.lines.filter(l => l.pid && l.from);
+function fsBtn(){ const a = fsReady(), bad = a.some(l => !(Number(l.qty) > 0) || Number(l.qty) > fsLeft(l, l.from) + 1e-9); $('fsGo').disabled = !a.length || bad; $('fsGo').textContent = a.length ? `Take ${a.length} item${a.length > 1 ? 's' : ''} from stock` : 'Nothing to take'; }
+$('fsSheet').addEventListener('click', async e => {
+  if(e.target.id === 'fsSheet' || e.target.id === 'fsBack'){ $('fsSheet').classList.remove('on'); fs = null; return; }
+  const b = e.target.closest('[data-fsfrom]'), rm = e.target.closest('[data-fsrm]');
+  if(b){ fs.lines[b.dataset.i].from = b.dataset.fsfrom; fsDraw(); }
+  if(rm){
+    const why = prompt('Why put it back? The kilos return to where they came from.'); if(why === null) return;
+    rm.disabled = true; const { error } = await sb.rpc('mfm_buy_void', { p_id: Number(rm.dataset.fsrm), p_reason: why });
+    if(error){ rm.disabled = false; note(error.message, 'err'); return; }
+    const order = fs.order; await load(); openFish(order);
+  }
+  if(e.target.id === 'fsGo'){
+    const order = fs.order, a = fsReady(); $('fsGo').disabled = true;
+    const { error } = await sb.rpc('mfm_order_take', { p_client: fs.id, p_order: order, p_lines: a.map(l => ({ item: l.item, pid: l.pid, qty: Number(l.qty), from: l.from })) });
+    if(error){ fsBtn(); note(error.message, 'err'); return; }
+    $('fsSheet').classList.remove('on'); fs = null; await load(); note(`🐟 ${order}: ${a.length} item${a.length > 1 ? 's' : ''} taken from stock.`);
+  }
+});
+$('fsSheet').addEventListener('input', e => { const i = e.target.dataset.fsq; if(i === undefined) return; const l = fs.lines[i]; l.qty = e.target.value; document.querySelector(`[data-fsl="${i}"] [data-fsn]`).innerHTML = fsNote(l); fsBtn(); });
+$('fsSheet').addEventListener('change', e => { const i = e.target.dataset.fsp; if(i === undefined) return; const l = fs.lines[i]; l.edit = true; l.pid = Number(e.target.value) || null; fsPick(l); fsDraw(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-takefish]'); if(b) openFish(b.dataset.takefish, b); });
 
 /* ---------- discount: when a customer asks for one or we offer one; total to pay = items + delivery − discount ---------- */
 const DS_WHY = ['Customer asked', 'We offered', 'Loyal customer', 'Bulk order', 'Delay or problem', 'Other'];
