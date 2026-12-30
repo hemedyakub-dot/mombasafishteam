@@ -162,7 +162,7 @@
         <span id="discountLabel">Discount</span>
         <button id="clearDiscount" style="background:none;border:none;color:var(--coral);font-size:12px;cursor:pointer">✕ remove</button>
       </div>
-      <button id="addDiscount" style="width:100%;padding:9px;margin-bottom:8px;border:1px dashed var(--faint);background:transparent;color:var(--foam);border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em">＋ Extra discount</button>
+      <button id="addDiscount" style="width:100%;padding:9px;margin-bottom:8px;border:1px dashed var(--faint);background:transparent;color:var(--foam);border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em">＋ Discount</button>
       <button class="checkout" id="checkout" disabled>COMPLETE SALE — KES 0</button>
     </div>
   </div>
@@ -180,14 +180,15 @@
 
 <div class="modal" id="dmodal">
   <div class="sheet">
-    <h3>Extra discount</h3>
-    <div class="sub" style="color:var(--dim);font-family:var(--mono);font-size:12px;margin-bottom:12px">Fish offers come off by themselves. Use this only for something extra. It is logged with your name and reason.</div>
+    <h3>Discount</h3>
+    <div class="sub" style="color:var(--dim);font-family:var(--mono);font-size:12px;margin-bottom:12px">Type what you agreed with the customer. It is saved with your name.</div>
     <div class="toggle" id="dType">
-      <button class="tbtn on" data-dtype="amount">Amount off total</button>
-      <button class="tbtn" data-dtype="perkg">Lower price/kg</button>
+      <button class="tbtn on" data-dtype="amount">KES off</button>
+      <button class="tbtn" data-dtype="pays">Customer pays</button>
+      <button class="tbtn" data-dtype="perkg">Price per kg</button>
     </div>
     <div id="dAmountBox">
-      <label>Discount amount (KES off total)</label>
+      <label id="dAmountLabel">How much off the total?</label>
       <input id="dAmount" type="number" inputmode="numeric" placeholder="e.g. 200" style="width:100%;padding:13px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:18px;font-family:var(--mono)">
     </div>
     <div id="dPerkgBox" style="display:none">
@@ -196,8 +197,11 @@
       <label style="margin-top:10px">New price per kg</label>
       <input id="dNewPrice" type="number" inputmode="numeric" placeholder="lower price/kg" style="width:100%;padding:13px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:18px;font-family:var(--mono)">
     </div>
-    <label style="margin-top:12px">Reason (required)</label>
-    <input id="dReason" placeholder="e.g. regular customer / bulk buy" style="width:100%;padding:12px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:15px;font-family:inherit">
+    <div id="dQuick" style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" data-dq="20">20</button><button class="tbtn" data-dq="50">50</button><button class="tbtn" data-dq="100">100</button><button class="tbtn" data-dq="200">200</button></div>
+    <div id="dShow" style="margin-top:14px;font-family:var(--mono);font-size:16px;min-height:24px"></div>
+    <label style="margin-top:12px">Why? (you can leave this empty)</label>
+    <div id="dWhy" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="tbtn" style="flex:0 0 auto;padding:9px 12px" data-dw="Regular customer">Regular customer</button><button class="tbtn" style="flex:0 0 auto;padding:9px 12px" data-dw="Buys a lot">Buys a lot</button><button class="tbtn" style="flex:0 0 auto;padding:9px 12px" data-dw="Bargained">Bargained</button><button class="tbtn" style="flex:0 0 auto;padding:9px 12px" data-dw="No change">No change</button><button class="tbtn" style="flex:0 0 auto;padding:9px 12px" data-dw="Small fish">Small fish</button></div>
+    <input id="dReason" placeholder="or type it" style="width:100%;padding:12px;border-radius:8px;border:1px solid var(--faint);background:#062f33;color:var(--sand);font-size:15px;font-family:inherit">
     <button class="addbtn" id="dApply" style="margin-top:16px">Apply discount</button>
     <button class="addbtn" id="dCancel" style="background:transparent;color:var(--dim);margin-top:6px">Cancel</button>
   </div>
@@ -609,34 +613,48 @@ async function checkout(){
 function resetDiscount(){ discount = 0; discountReason = ''; }
 
 /* ---------- discount ---------- */
+const DTYPES = { amount:['How much off the total?', 'e.g. 100'], pays:['How much will the customer pay in total?', 'e.g. 1300'] };
+function setDType(t){
+  dType = t;
+  document.querySelectorAll('#dType .tbtn').forEach(b => b.classList.toggle('on', b.dataset.dtype === t));
+  $('dAmountBox').style.display = t === 'perkg' ? 'none' : 'block'; $('dPerkgBox').style.display = t === 'perkg' ? 'block' : 'none';
+  $('dQuick').style.display = t === 'amount' ? 'flex' : 'none';
+  if(DTYPES[t]){ $('dAmountLabel').textContent = DTYPES[t][0]; $('dAmount').placeholder = DTYPES[t][1]; }
+  $('dAmount').value = ''; $('dNewPrice').value = '';
+  showDiscount();
+}
 function openDiscount(){
-  dType = 'amount';
-  document.querySelectorAll('#dType .tbtn').forEach(b => b.classList.toggle('on', b.dataset.dtype==='amount'));
-  $('dAmountBox').style.display = 'block'; $('dPerkgBox').style.display = 'none';
-  $('dAmount').value = ''; $('dNewPrice').value = ''; $('dReason').value = '';
-  $('dItem').innerHTML = cart.map((c,i)=> `<option value="${i}">${c.name} — now ${fmt(c.offer ? c.offer.price : c.price)}/${c.unit}</option>`).join('');
+  $('dReason').value = ''; document.querySelectorAll('[data-dw]').forEach(b => b.classList.remove('on'));
+  $('dItem').innerHTML = cart.map((c,i)=> `<option value="${i}">${c.name} ${c.qty}${c.unit} — now ${fmt(c.offer ? c.offer.price : c.price)}/${c.unit}</option>`).join('');
+  setDType('amount');
   $('dmodal').classList.add('show');
 }
+// the discount typed in the sheet: { disc } or { error }
+function typedDiscount(){
+  const now = cartGross() - cartOffer(), v = parseFloat($(dType === 'perkg' ? 'dNewPrice' : 'dAmount').value) || 0;
+  if(v <= 0) return { error: dType === 'amount' ? 'Enter the discount' : 'Enter the price' };
+  if(dType === 'amount') return v < now ? { disc:v } : { error:"The discount can't be the whole total" };
+  if(dType === 'pays') return v < now ? { disc:now - v } : { error:`That is not lower than ${fmt(now)}` };
+  const c = cart[Number($('dItem').value)];
+  if(!c) return { error:'Pick an item' };
+  const disc = lineNet(c) - Math.round(c.qty * v);   // the price stays; the difference is the discount
+  return disc > 0 ? { disc } : { error:'The new price must be lower' };
+}
+function showDiscount(){
+  const t = typedDiscount(), now = cartGross() - cartOffer();
+  if(t.error){ $('dShow').innerHTML = `Total <b>${fmt(now)}</b>`; return; }
+  // costs of what is in the sale; items without a cost are left out of the warning
+  const cost = cart.every(c => Number(products.find(p => p.id === c.id)?.cost) > 0) ? cart.reduce((s,c) => s + c.qty * Number(products.find(p => p.id === c.id).cost), 0) : 0;
+  $('dShow').innerHTML = `<s style="opacity:.6">${fmt(now)}</s> → <b style="color:var(--catch)">KES ${fmt(now - t.disc)}</b> <span style="font-size:13px">(−${fmt(t.disc)})</span>`
+    + (cost && now - t.disc < cost ? '<div style="color:var(--coral);font-size:13px;margin-top:4px">⚠ This is below what we bought it for.</div>' : '');
+}
 function applyDiscount(){
-  const reason = $('dReason').value.trim();
-  if(!reason){ toast('A reason is required', true); return; }
-  let disc = 0;
-  if(dType === 'amount'){
-    disc = parseFloat($('dAmount').value) || 0;
-    if(disc <= 0){ toast('Enter a discount amount', true); return; }
-    if(disc >= cartGross() - cartOffer()){ toast("Discount can't exceed the total", true); return; }
-  } else {
-    const i = Number($('dItem').value);
-    const newP = parseFloat($('dNewPrice').value) || 0;
-    const c = cart[i];
-    if(!c){ toast('Pick an item', true); return; }
-    if(newP <= 0 || newP >= (c.offer ? c.offer.price : c.price)){ toast('New price must be lower', true); return; }
-    disc = lineNet(c) - Math.round(c.qty * newP);   // the price stays; the difference is the discount
-  }
-  discount = disc; discountReason = reason;
+  const t = typedDiscount();
+  if(t.error){ toast(t.error, true); return; }
+  discount = t.disc; discountReason = $('dReason').value.trim() || 'Agreed with customer';
   $('dmodal').classList.remove('show');
   renderCart();
-  toast(`Discount applied: −${fmt(disc)}`);
+  toast(`Discount −${fmt(t.disc)}`);
 }
 // Optimistically drop local stock so the grid stays believable while offline
 function deductLocalStock(items){
@@ -989,12 +1007,11 @@ $('addDiscount').addEventListener('click', openDiscount);
 $('clearDiscount').addEventListener('click', ()=>{ resetDiscount(); renderCart(); });
 $('dApply').addEventListener('click', applyDiscount);
 $('dCancel').addEventListener('click', ()=> $('dmodal').classList.remove('show'));
-document.querySelectorAll('#dType .tbtn').forEach(b => b.addEventListener('click', ()=>{
-  dType = b.dataset.dtype;
-  document.querySelectorAll('#dType .tbtn').forEach(x => x.classList.toggle('on', x===b));
-  $('dAmountBox').style.display = dType==='amount' ? 'block' : 'none';
-  $('dPerkgBox').style.display = dType==='perkg' ? 'block' : 'none';
-}));
+$('dType').addEventListener('click', e => { const b = e.target.closest('[data-dtype]'); if(b) setDType(b.dataset.dtype); });
+$('dQuick').addEventListener('click', e => { const b = e.target.closest('[data-dq]'); if(b){ $('dAmount').value = b.dataset.dq; showDiscount(); } });
+$('dWhy').addEventListener('click', e => { const b = e.target.closest('[data-dw]'); if(!b) return; const on = !b.classList.contains('on');
+  document.querySelectorAll('[data-dw]').forEach(x => x.classList.toggle('on', on && x === b)); $('dReason').value = on ? b.dataset.dw : ''; });
+['dAmount', 'dNewPrice', 'dItem'].forEach(id => $(id).addEventListener('input', showDiscount));
 
 // today's sales + void
 $('viewSales').addEventListener('click', openSales);
