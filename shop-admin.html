@@ -132,7 +132,10 @@
     <h2>Stock reconciliation <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· today · gaps = investigate</span></h2>
     <div id="recon"><div style="color:var(--dim);font-size:13px;font-family:var(--mono)">Loading…</div></div>
 
-    <h2>Today's discounts <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· given by staff</span></h2>
+    <h2>Fish offers <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· taken off by the Counter</span></h2>
+    <div id="offers"></div>
+
+    <h2>Today's discounts <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· offers and extra discounts</span></h2>
     <div id="discounts"><div style="color:var(--dim);font-size:13px;font-family:var(--mono)">Loading…</div></div>
 
     <h2>Today's expenses <span style="color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0">· logged by staff</span></h2>
@@ -242,6 +245,7 @@
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { wantedList } from './wanted.js';
+import { isLive, cutPrice, offerText } from './offers.js';
 const SUPABASE_URL = 'https://tcpqbrchpxpshmqprbkv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -274,7 +278,7 @@ async function showApp(session){
   }
   $('login').classList.add('hide'); $('denied').classList.add('hide'); $('app').classList.remove('hide');
   loadWantedAdmin = wantedList($('wantedAdmin'), { sb, toast, canAdd: canEdit, onAdd: openAdminPromote });
-  await loadArrivals(); await loadProducts(); await loadSummary(); await loadHistory(); await loadExpenses(); await loadDiscounts(); await loadRecon(); await loadWantedAdmin(); await loadTraced();
+  await loadArrivals(); await loadProducts(); await loadSummary(); await loadHistory(); await loadExpenses(); await loadDiscounts(); await loadOffers(); await loadRecon(); await loadWantedAdmin(); await loadTraced();
 }
 
 let loadWantedAdmin = async () => {};
@@ -329,17 +333,80 @@ async function loadRecon(){
   }catch(e){ $('recon').innerHTML = `<div style="color:var(--coral);font-size:13px">${e.message}</div>`; }
 }
 
+/* ---------- fish offers: the owner starts and stops them, the Counter takes them off by itself ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const dayText = d => new Date(d + 'T12:00:00').toLocaleDateString('en-KE', { day:'numeric', month:'short' });
+let offerData = null, oKind = 'kes', oAll = true, oPick = new Set();
+async function loadOffers(){
+  const { data, error } = await sb.rpc('shop_offers');
+  if(error){ $('offers').innerHTML = `<div style="color:var(--coral);font-size:13px">${esc(error.message)}</div>`; return; }
+  offerData = data && data.offers ? data : { fish:[], offers:[] };
+  const open = offerData.offers.filter(o => !o.ended && (isLive(o) || !o.to || o.from > new Date().toISOString().slice(0,10))), past = offerData.offers.filter(o => !open.includes(o));
+  const names = o => o.products ? o.products.map(i => products.find(p => p.id === i)?.name || '?').join(', ') : 'All fish';
+  const used = o => `${o.sales} sale${o.sales === 1 ? '' : 's'} · ${fmt(o.kg)} kg · KES ${fmt(o.given_kes)} given`;
+  $('offers').innerHTML = (open.length ? open.map(o => `<div class="prow" style="border-color:var(--foam)"><div class="pinfo"><div class="n">${esc(o.name)} <small>${offerText(o)}</small></div>
+      <div class="m">${esc(names(o))} · ${isLive(o) ? 'running' : 'starts ' + dayText(o.from)}${o.to ? ' until ' + dayText(o.to) : ' until you stop it'}<br>${used(o)}</div></div>
+      ${isOwner ? `<button class="tbtn" style="flex:0 0 auto" data-offend="${o.id}">Stop</button>` : ''}</div>`).join('')
+    : '<div style="color:var(--dim);font-size:13px;font-family:var(--mono)">No offer running. Fish sells at the normal price.</div>')
+    + (past.length ? `<details style="margin-top:8px;font-size:13px;color:var(--dim)"><summary>Past offers</summary>${past.map(o => `<div style="padding:6px 0">${esc(o.name)} · ${offerText(o)} · ${esc(names(o))}<br>${used(o)}</div>`).join('')}</details>` : '')
+    + (isOwner ? '<button class="addnew" id="offNew">＋ Start a fish offer</button><div id="offForm"></div>' : '');
+}
+function drawOfferForm(){
+  const fish = products.filter(p => offerData.fish.includes(p.id)), stock = fish.filter(p => p.stock_qty > 0);
+  $('offForm').innerHTML = `<label>Name (staff and reports see this)</label><input id="oName" maxlength="60" value="Fish offer">
+    <label>Discount</label><div class="toggle"><button class="tbtn on" data-okind="kes">KES off each kilo</button><button class="tbtn" data-okind="pct">% off</button></div>
+    <input id="oVal" type="number" inputmode="decimal" placeholder="e.g. 50" style="margin-top:8px">
+    <label>Which fish?</label><div class="toggle"><button class="tbtn on" data-oall="1">All fish</button><button class="tbtn" data-oall="">Choose</button></div>
+    <div id="oList" class="hide" style="margin-top:8px">${fish.slice().sort((a,b) => (b.stock_qty > 0) - (a.stock_qty > 0)).map(p => `<label style="display:flex;gap:10px;align-items:center;margin:0;padding:9px 0;font-size:15px;text-transform:none;letter-spacing:0"><input type="checkbox" data-opick="${p.id}" style="width:20px;height:20px;flex:0 0 auto">${esc(p.name)}${p.stock_qty > 0 ? '' : ' <small style="color:var(--dim)">out</small>'}</label>`).join('')}</div>
+    <div class="row2"><div><label>First day</label><input id="oFrom" type="date"></div><div><label>Last day</label><input id="oTo" type="date"></div></div>
+    <div style="color:var(--dim);font-size:12px;margin-top:6px">Leave the first day empty to start now, and the last day empty to run until you stop it. Honey keeps its own prices.</div>
+    <div id="oPrev" style="margin-top:12px"></div><button class="savebtn" id="oSave">Start offer</button><button class="cancelbtn" id="oCancel">Cancel</button>`;
+  oKind = 'kes'; oAll = true; oPick = new Set(); drawOfferPreview();
+}
+function drawOfferPreview(){
+  const v = parseFloat($('oVal').value) || 0;
+  const rows = products.filter(p => offerData.fish.includes(p.id) && (oAll ? p.stock_qty > 0 : oPick.has(p.id)));
+  $('oPrev').innerHTML = v <= 0 || !rows.length ? '' : rows.map(p => { const n = cutPrice(Number(p.price), oKind, v), keep = n - Number(p.cost || 0);
+    return `<div class="prow"><div class="pinfo"><div class="n">${esc(p.name)}</div><div class="m"><s>${fmt(p.price)}</s> → ${fmt(n)}</div></div><div class="pstock"><b style="color:var(--${keep > 0 ? 'green' : 'coral'})">${Number(p.cost) ? fmt(Math.round(keep)) : '?'}</b><span>${Number(p.cost) ? (keep > 0 ? 'you keep / kg' : 'LOSS / kg') : 'no cost set'}</span></div></div>`; }).join('');
+}
+$('offers').addEventListener('input', e => { if(e.target.id === 'oVal') drawOfferPreview(); if(e.target.dataset.opick){ const i = Number(e.target.dataset.opick); e.target.checked ? oPick.add(i) : oPick.delete(i); drawOfferPreview(); } });
+$('offers').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.id === 'offNew') return drawOfferForm();
+  if(b.id === 'oCancel'){ $('offForm').innerHTML = ''; return; }
+  if(b.dataset.okind || b.dataset.oall !== undefined){
+    b.parentElement.querySelectorAll('.tbtn').forEach(x => x.classList.toggle('on', x === b));
+    if(b.dataset.okind) oKind = b.dataset.okind; else { oAll = !!b.dataset.oall; $('oList').classList.toggle('hide', oAll); }
+    return drawOfferPreview();
+  }
+  if(b.dataset.offend){
+    if(!confirm('Stop this offer? Fish goes back to the normal price on the next sale.')) return;
+    const { error } = await sb.rpc('shop_offer_end', { p_id:Number(b.dataset.offend) });
+    if(error) return toast(error.message, true); toast('✓ Offer stopped'); return loadOffers();
+  }
+  if(b.id === 'oSave'){
+    const v = parseFloat($('oVal').value) || 0;
+    if(v <= 0) return toast('Enter the discount', true);
+    if(oKind === 'pct' && v > 60) return toast('60% is the most', true);
+    if(!oAll && !oPick.size) return toast('Choose at least one fish', true);
+    b.disabled = true;
+    const { error } = await sb.rpc('shop_offer_save', { p_name:$('oName').value.trim() || 'Fish offer', p_kind:oKind, p_value:v, p_products:oAll ? null : [...oPick], p_from:$('oFrom').value || null, p_to:$('oTo').value || null });
+    if(error){ b.disabled = false; return toast(error.message, true); }
+    toast('✓ Offer started'); loadOffers();
+  }
+});
+
 async function loadDiscounts(){
   try{
     const { data, error } = await sb.rpc('shop_today_discounts');
     if(error) throw error;
     const rows = data || [];
     if(!rows.length){ $('discounts').innerHTML = '<div style="color:var(--dim);font-size:13px;font-family:var(--mono)">No discounts today</div>'; return; }
-    const total = rows.reduce((s,r)=> s + Number(r.discount), 0);
+    const total = rows.reduce((s,r)=> s + Number(r.discount), 0), auto = rows.reduce((s,r)=> s + Number(r.offer_kes || 0), 0);
     $('discounts').innerHTML =
-      `<div class="prow" style="border-color:var(--coral)"><div class="pinfo"><div class="n">Total discounted today</div></div>
+      `<div class="prow" style="border-color:var(--coral)"><div class="pinfo"><div class="n">Total discounted today</div><div class="m">fish offers ${fmt(auto)} · extra by staff ${fmt(total - auto)}</div></div>
         <div class="pstock"><b style="color:var(--coral)">${fmt(total)}</b><span>KES off</span></div></div>` +
-      rows.map(function(r){
+      rows.filter(r => Number(r.discount) > Number(r.offer_kes || 0)).map(function(r){
         const t = new Date(r.created_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'});
         return `<div class="prow"><div class="pinfo"><div class="n">${r.sale_ref} <small>−${fmt(r.discount)}</small></div>
           <div class="m">${r.discount_reason||'no reason'} · ${r.staff_name||''} · ${t}</div></div>

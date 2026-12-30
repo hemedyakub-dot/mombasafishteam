@@ -157,11 +157,12 @@
         <button class="paybtn on" id="payMpesa" data-pay="mpesa">● M-Pesa Till</button>
         <button class="paybtn" id="payCash" data-pay="cash">Cash</button>
       </div>
+      <div id="offerRow" style="display:none;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:13px;color:var(--foam);margin-bottom:8px"><span id="offerLabel"></span><b id="offerKes"></b></div>
       <div id="discountRow" style="display:none;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:13px;color:var(--catch);margin-bottom:8px">
         <span id="discountLabel">Discount</span>
         <button id="clearDiscount" style="background:none;border:none;color:var(--coral);font-size:12px;cursor:pointer">✕ remove</button>
       </div>
-      <button id="addDiscount" style="width:100%;padding:9px;margin-bottom:8px;border:1px dashed var(--faint);background:transparent;color:var(--foam);border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em">＋ Add discount</button>
+      <button id="addDiscount" style="width:100%;padding:9px;margin-bottom:8px;border:1px dashed var(--faint);background:transparent;color:var(--foam);border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em">＋ Extra discount</button>
       <button class="checkout" id="checkout" disabled>COMPLETE SALE — KES 0</button>
     </div>
   </div>
@@ -179,8 +180,8 @@
 
 <div class="modal" id="dmodal">
   <div class="sheet">
-    <h3>Add a discount</h3>
-    <div class="sub" style="color:var(--dim);font-family:var(--mono);font-size:12px;margin-bottom:12px">Every discount is logged with your name and reason.</div>
+    <h3>Extra discount</h3>
+    <div class="sub" style="color:var(--dim);font-family:var(--mono);font-size:12px;margin-bottom:12px">Fish offers come off by themselves. Use this only for something extra. It is logged with your name and reason.</div>
     <div class="toggle" id="dType">
       <button class="tbtn on" data-dtype="amount">Amount off total</button>
       <button class="tbtn" data-dtype="perkg">Lower price/kg</button>
@@ -376,6 +377,7 @@
 <script src="./catchtrace-qrcode.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { offerFor } from './offers.js';
 import { wantedList } from './wanted.js';
 const SUPABASE_URL = 'https://tcpqbrchpxpshmqprbkv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7YLqP3JMq8AFZQl4XF--bw_itOMj1gA';
@@ -383,7 +385,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
 let products = [], cart = [], payment = 'mpesa', staffName = '—', pending = null;
-let discount = 0, discountReason = '', dType = 'amount';   // applied discount on current sale
+let discount = 0, discountReason = '', dType = 'amount', offers = null;   // applied discount on current sale
 
 /* ---------- auth ---------- */
 async function boot(){
@@ -412,6 +414,7 @@ async function loadProducts(){
     .select('*').eq('active', true).order('sort_order', { ascending:true });
   if(error){ toast(error.message, true); return; }
   products = data || [];
+  try{ const o = await sb.rpc('shop_offers'); if(!o.error && o.data && o.data.offers) offers = o.data; }catch(e){ /* the last known offers stay */ }
   renderGrid();
   loadTraced();
 }
@@ -459,7 +462,7 @@ function renderGrid(){
     const out = (!p.in_stock || p.stock_qty <= 0);
     const low = (!out && p.stock_qty <= 2);
     const stockTxt = out ? 'OUT' : (p.stock_qty + (p.sale_unit==='kg'?'kg':''));
-    const tr = traced[p.id];
+    const tr = traced[p.id], off = offerFor(p, offers);
     return `<button class="prod ${out?'out':''} ${low?'low':''} ${tr?'traced':''}" data-id="${p.id}">
       ${tr ? `<span class="ptrace">✓ TRACED${tr.trace_env !== 'production' || tr.demonstration_data ? ' · TEST' : ''}</span>` : ''}
       <span class="pstock">${stockTxt}</span>
@@ -467,7 +470,7 @@ function renderGrid(){
         <div class="pn">${p.name}</div>
         <div class="psw">${p.sw_name||''}</div>
       </div>
-      <div class="pp">KES ${fmt(p.price)}/${p.sale_unit}</div>
+      <div class="pp">${off ? `<s style="opacity:.55;font-weight:400">${fmt(p.price)}</s> ` : ''}KES ${fmt(off ? off.price : p.price)}/${p.sale_unit}</div>
     </button>`;
   }).join('');
 }
@@ -485,14 +488,15 @@ let wbuf = '0';
 function openKeypad(p){
   pending = p; wbuf = '0';
   $('wname').textContent = p.name + (p.sw_name?` · ${p.sw_name}`:'');
-  $('wsub').textContent = `KES ${fmt(p.price)} per kg — enter weight`;
+  const off = offerFor(p, offers);
+  $('wsub').textContent = off ? `${off.name}: KES ${fmt(off.price)} per kg (was ${fmt(p.price)}) — enter weight` : `KES ${fmt(p.price)} per kg — enter weight`;
   updateWDisp();
   $('wmodal').classList.add('show');
 }
 function updateWDisp(){
   $('wdisp').textContent = wbuf;
   const w = parseFloat(wbuf)||0;
-  $('wcalc').textContent = 'KES ' + fmt(Math.round(w * (pending?pending.price:0)));
+  $('wcalc').textContent = 'KES ' + fmt(pending ? lineNet({ ...pending, qty:w, offer:offerFor(pending, offers) }) : 0);
 }
 function keyPress(k){
   if(k==='del'){ wbuf = wbuf.length>1 ? wbuf.slice(0,-1) : '0'; }
@@ -517,23 +521,28 @@ function confirmWeight(){
 function addToCart(p, qty){
   const existing = cart.find(c => c.id === p.id && !p.catch_weight);
   if(existing && !p.catch_weight){ existing.qty += qty; }
-  else { cart.push({ id:p.id, name:p.name, sw:p.sw_name, price:p.price, unit:p.sale_unit, qty:qty, cw:p.catch_weight }); }
+  else { cart.push({ id:p.id, name:p.name, sw:p.sw_name, price:p.price, unit:p.sale_unit, qty:qty, cw:p.catch_weight, offer:offerFor(p, offers) }); }
   renderCart();
 }
 function renderCart(){
+  // a discount belongs to one sale: gone when the sale is emptied or becomes smaller than it
+  if(discount && discount >= cartGross() - cartOffer()) resetDiscount();
+  $('offerRow').style.display = cartOffer() > 0 ? 'flex' : 'none';
+  $('offerLabel').textContent = offerNames(); $('offerKes').textContent = '−' + fmt(cartOffer());
   if(!cart.length){
+    $('discountRow').style.display = 'none'; $('addDiscount').style.display = 'none';
     $('clist').innerHTML = '<div class="cempty">Tap a fish to start a sale</div>';
     $('checkout').disabled = true;
     $('checkout').textContent = 'COMPLETE SALE — KES 0';
     return;
   }
   $('clist').innerHTML = cart.map(function(c, i){
-    const line = Math.round(c.qty * c.price);
+    const line = lineNet(c);
     const qctl = c.cw
       ? `<span class="ci-q">${c.qty}${c.unit}</span>`
       : `<button class="qbtn" data-dec="${i}">−</button><span class="ci-q">${c.qty}</span><button class="qbtn" data-inc="${i}">+</button>`;
     return `<div class="cItem">
-      <div class="ci-n">${c.name}<small>KES ${fmt(c.price)}/${c.unit}</small></div>
+      <div class="ci-n">${c.name}<small>${c.offer ? `<s>${fmt(c.price)}</s> ` : ''}KES ${fmt(c.offer ? c.offer.price : c.price)}/${c.unit}</small></div>
       ${qctl}
       <span class="ci-line">${fmt(line)}</span>
       <button class="ci-x" data-rm="${i}">✕</button>
@@ -554,17 +563,20 @@ function renderCart(){
   }
 }
 function cartGross(){ return cart.reduce((s,c)=> s + Math.round(c.qty*c.price), 0); }
-function cartTotal(){ return Math.max(0, cartGross() - discount); }
+const lineGross = c => Math.round(c.qty * c.price), lineNet = c => c.offer ? Math.round(c.qty * c.offer.price) : lineGross(c);
+function cartOffer(){ return cart.reduce((s,c)=> s + lineGross(c) - lineNet(c), 0); }
+function offerNames(){ return [...new Set(cart.filter(c => c.offer).map(c => c.offer.name))].join(', '); }
+function cartTotal(){ return Math.max(0, cartGross() - cartOffer() - discount); }
 
 /* ---------- checkout ---------- */
 let busy = false;
 async function checkout(){
   if(busy || !cart.length) return;
   busy = true; $('checkout').disabled = true;
-  const items = cart.map(c => ({ id:c.id, name:c.name, qty:c.qty, unit:c.unit, price:c.price, line:Math.round(c.qty*c.price) }));
+  const items = cart.map(c => ({ id:c.id, name:c.name, qty:c.qty, unit:c.unit, price:c.price, line:lineGross(c), ...(lineGross(c) > lineNet(c) ? { offer:lineGross(c) - lineNet(c), offer_id:c.offer.id } : {}) }));
   const gross = cartGross();
   const total = cartTotal();
-  const saleDiscount = discount, saleReason = discountReason;
+  const saleDiscount = cartOffer() + discount, saleReason = [cartOffer() > 0 ? offerNames() : '', discountReason].filter(Boolean).join(' + ');
 
   // If the browser knows it's offline, queue immediately — don't even try.
   if(!navigator.onLine){
@@ -602,7 +614,7 @@ function openDiscount(){
   document.querySelectorAll('#dType .tbtn').forEach(b => b.classList.toggle('on', b.dataset.dtype==='amount'));
   $('dAmountBox').style.display = 'block'; $('dPerkgBox').style.display = 'none';
   $('dAmount').value = ''; $('dNewPrice').value = ''; $('dReason').value = '';
-  $('dItem').innerHTML = cart.map((c,i)=> `<option value="${i}">${c.name} — now ${fmt(c.price)}/${c.unit}</option>`).join('');
+  $('dItem').innerHTML = cart.map((c,i)=> `<option value="${i}">${c.name} — now ${fmt(c.offer ? c.offer.price : c.price)}/${c.unit}</option>`).join('');
   $('dmodal').classList.add('show');
 }
 function applyDiscount(){
@@ -612,15 +624,14 @@ function applyDiscount(){
   if(dType === 'amount'){
     disc = parseFloat($('dAmount').value) || 0;
     if(disc <= 0){ toast('Enter a discount amount', true); return; }
-    if(disc >= cartGross()){ toast("Discount can't exceed the total", true); return; }
+    if(disc >= cartGross() - cartOffer()){ toast("Discount can't exceed the total", true); return; }
   } else {
     const i = Number($('dItem').value);
     const newP = parseFloat($('dNewPrice').value) || 0;
     const c = cart[i];
     if(!c){ toast('Pick an item', true); return; }
-    if(newP <= 0 || newP >= c.price){ toast('New price must be lower', true); return; }
-    disc = Math.round(c.qty * (c.price - newP));
-    c.price = newP;
+    if(newP <= 0 || newP >= (c.offer ? c.offer.price : c.price)){ toast('New price must be lower', true); return; }
+    disc = lineNet(c) - Math.round(c.qty * newP);   // the price stays; the difference is the discount
   }
   discount = disc; discountReason = reason;
   $('dmodal').classList.remove('show');
