@@ -111,8 +111,9 @@
   </header>
   <div class="wrap">
     <h2>Receiving stock</h2>
-    <div class="toggle" id="arrTabs" role="tablist" aria-label="Receiving stock"><button class="tbtn on" role="tab" aria-selected="true" data-arr="todo">To receive</button><button class="tbtn" role="tab" aria-selected="false" data-arr="from">Where it came from</button></div>
+    <div class="toggle" id="arrTabs" role="tablist" aria-label="Receiving stock"><button class="tbtn on" role="tab" aria-selected="true" data-arr="todo">To receive</button><button class="tbtn" role="tab" aria-selected="false" data-arr="sup">From supplier</button><button class="tbtn" role="tab" aria-selected="false" data-arr="from">Where it came from</button></div>
     <div id="arrTodo" role="tabpanel" style="margin-top:10px"></div>
+    <div id="arrSup" role="tabpanel" class="hide" style="margin-top:10px"></div>
     <div id="arrFrom" role="tabpanel" class="hide" style="margin-top:10px"></div>
 
     <h2>Today's counter sales</h2>
@@ -144,7 +145,7 @@
     <h2>Buying and store</h2>
     <div class="linkbar" style="padding:4px 0 0;text-align:left;line-height:2.4;font-size:14px"><a href="./shimoni-store.html">→ Shimoni store</a><br><a href="./buying.html?pot=shop&place=mombasa">→ Bought in Mombasa</a><br><a href="./password.html">→ Change my password</a></div>
     <h2>Products &amp; stock</h2>
-    <div style="color:var(--dim);font-size:13px;margin-bottom:8px">Use ＋ only for a first count or stock with no cost. Fish that was bought goes through Buying, or it counts twice.</div>
+    <div style="color:var(--dim);font-size:13px;margin-bottom:8px">Use ＋ only for a first count or stock with no cost. Fish from a supplier goes through Receiving stock → From supplier, or its cost is missing.</div>
     <div id="plist"></div>
     <button class="addnew" id="addNew">＋ Add new product</button>
     <button class="addnew" id="addTraced">＋ Stock received with a CatchTrace QR code</button>
@@ -503,7 +504,7 @@ async function loadArrivals(){
 function drawArrivals(){
   const none = t => `<div style="color:var(--dim);font-size:14px">${t}</div>`;
   document.querySelectorAll('[data-arr]').forEach(b => { const on = b.dataset.arr === arrTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if(b.dataset.arr === 'todo') b.textContent = 'To receive' + (arrWay.length ? ` (${arrWay.length})` : ''); });
-  $('arrTodo').classList.toggle('hide', arrTab !== 'todo'); $('arrFrom').classList.toggle('hide', arrTab !== 'from');
+  $('arrTodo').classList.toggle('hide', arrTab !== 'todo'); $('arrFrom').classList.toggle('hide', arrTab !== 'from'); $('arrSup').classList.toggle('hide', arrTab !== 'sup');
   $('arrTodo').innerHTML = arrWay.length ? arrWay.map(w => `<form class="prow" data-got="${w.id}" style="display:block;border-color:var(--foam)"><div class="n" style="font-weight:600">${hesc(w.name)} · ${num(w.qty)} ${w.unit} sent</div>
       <div style="font-size:13px;color:var(--foam);margin-top:3px">From Shimoni · ${dstr(w.on)} · by ${hesc(w.by)}</div>${w.note ? `<div style="font-size:13px;color:var(--dim)">${hesc(w.note)}</div>` : ''}
       <label for="g${w.id}">Weigh it. How much arrived? (${w.unit})</label><div class="row2"><div><input id="g${w.id}" type="number" inputmode="decimal" min="0" step="any" required></div><div><button class="savebtn" style="margin:0;padding:13px">Received</button></div></div></form>`).join('')
@@ -519,8 +520,86 @@ async function gotIt(f){
   if(error){ toast(error.message, true); return; }
   toast(q < w.qty ? `✓ Received · ${num(w.qty - q)} ${w.unit} ${w.qty - q <= w.qty * .03 ? 'drip loss' : 'missing'}` : `✓ Received ${num(q)} ${w.unit}`); await loadArrivals(); await loadProducts(); loadRecon();
 }
-$('arrTabs').addEventListener('click', e => { const b = e.target.closest('[data-arr]'); if(b){ arrTab = b.dataset.arr; drawArrivals(); } });
+$('arrTabs').addEventListener('click', e => { const b = e.target.closest('[data-arr]'); if(b){ arrTab = b.dataset.arr; drawArrivals(); if(arrTab === 'sup' && !$('supForm')) loadSuppliers(); } });
 $('arrTodo').addEventListener('submit', e => { e.preventDefault(); gotIt(e.target.closest('[data-got]')); });
+
+/* ---------- receive from a supplier: one form for the stock, the cost and the money; prices are remembered per supplier ---------- */
+let supData = { prices:[], last:{}, owed:{} }, supClient = crypto.randomUUID(), supPay = '';
+const supName = () => $('supN').value.trim().replace(/\s+/g, ' ').toLowerCase();
+const supFish = () => products.filter(p => p.active !== false && !p.jar_of && !p.raw_of);
+async function loadSuppliers(){
+  const { data, error } = await sb.rpc('shop_suppliers');
+  if(error){ $('arrSup').innerHTML = `<div style="color:var(--coral);font-size:13px">${hesc(error.message)}</div>`; return; }
+  if(data && data.prices) supData = data;
+  drawSuppliers();
+}
+function drawSuppliers(){
+  const names = [...new Map(supData.prices.map(x => [x.supplier.toLowerCase(), x.supplier])).values()];
+  $('arrSup').innerHTML = `<form id="supForm" class="prow" style="display:block">
+    <label for="supN" style="margin-top:0">Supplier</label><input id="supN" maxlength="60" autocomplete="off" placeholder="Name" required>
+    ${names.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${names.map(n => `<button type="button" class="tbtn" style="flex:0 0 auto" data-supn="${hesc(n)}">${hesc(n)}</button>`).join('')}</div>` : ''}
+    <div id="supLines"></div>
+    <button type="button" class="addnew" id="supMore" style="margin-top:12px">＋ Another fish</button>
+    <div id="supTotal" style="font-size:19px;font-weight:700;margin-top:14px"></div>
+    <label>How was it paid?</label><div class="toggle"><button type="button" class="tbtn" data-suppay="cash">Cash from drawer</button><button type="button" class="tbtn" data-suppay="mpesa">M-Pesa till</button><button type="button" class="tbtn" data-suppay="credit">Not paid yet</button></div>
+    <div id="supHint" style="color:var(--dim);font-size:13px;margin-top:6px"></div>
+    <div id="supRefBox" class="hide"><label for="supRef">M-Pesa code (if you have it)</label><input id="supRef" maxlength="24" autocomplete="off"></div>
+    <button class="savebtn" id="supSave">Receive</button></form>
+    <div class="n" style="font-weight:600;margin:18px 0 8px">Supplier prices</div>${names.length ? names.map(n => `<div class="prow" style="display:block"><div class="n">${hesc(n)}${supData.owed[n] ? ` <small style="color:var(--coral)">you owe KES ${fmt(supData.owed[n])}</small>` : ''}</div>${supData.prices.filter(x => x.supplier.toLowerCase() === n.toLowerCase()).map(x => { const d = x.before != null ? x.price - x.before : 0;
+      return `<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:6px"><span>${hesc(x.name)} <small style="color:var(--dim)">${dstr(x.on)}</small></span><b>${fmt(x.price)}/${x.unit}${d ? ` <small style="color:var(--${d > 0 ? 'coral' : 'green'})">${d > 0 ? '▲' : '▼'}${fmt(Math.abs(d))}</small>` : ''}</b></div>`; }).join('')}</div>`).join('') : '<div style="color:var(--dim);font-size:14px">Prices appear here after the first delivery, and fill in by themselves next time.</div>'}`;
+  supPay = ''; addSupLine(); supSum();
+}
+function addSupLine(){
+  const d = document.createElement('div'); d.className = 'supline'; d.style.cssText = 'border-top:1px solid var(--faint);margin-top:14px;padding-top:2px';
+  d.innerHTML = `<label>Fish</label><select data-f="id"><option value="">Choose…</option>${supFish().map(p => `<option value="${p.id}">${hesc(p.name)}${p.sw_name ? ' · ' + hesc(p.sw_name) : ''}</option>`).join('')}</select>
+    <div class="row2"><div><label>Weight (<span data-u>kg</span>)</label><input data-f="qty" type="number" inputmode="decimal" min="0" step="any"></div><div><label>Price per <span data-u>kg</span></label><input data-f="price" type="number" inputmode="decimal" min="0" step="any"></div></div><div data-note style="font-size:13px;margin-top:6px;color:var(--dim)"></div>`;
+  $('supLines').append(d);
+}
+const supRow = d => ({ id:Number(d.querySelector('[data-f=id]').value), qty:Number(d.querySelector('[data-f=qty]').value), price:Number(d.querySelector('[data-f=price]').value) });
+const supLast = id => supData.prices.find(x => x.pid === id && x.supplier.toLowerCase() === supName());
+// a price the user did not type follows the supplier and the fish
+function supFill(d){ const i = d.querySelector('[data-f=price]'), id = supRow(d).id; if(i.dataset.typed) return; const k = supLast(id); i.value = k ? k.price : ''; }
+function supSum(){
+  let total = 0;
+  document.querySelectorAll('.supline').forEach(d => {
+    const l = supRow(d), p = products.find(x => x.id === l.id), k = p && supLast(l.id), any = p && supData.last[l.id], n = d.querySelector('[data-note]'); if(p) d.querySelectorAll('[data-u]').forEach(u => u.textContent = p.sale_unit);
+    total += Math.round(l.qty * l.price) || 0;
+    const t = []; if(k) t.push(`Last time ${fmt(k.price)} on ${dstr(k.on)}`); else if(any) t.push(`First time from this supplier. Last price paid for it: ${fmt(any)}`);
+    if(k && l.price > k.price) t.push(`<span style="color:var(--catch)">▲ ${fmt(+(l.price - k.price).toFixed(2))} more than last time</span>`);
+    if(p && l.price > 0){ const w = Number((supData.waste || {})[l.id]) || 1, keep = Math.round(p.price - l.price * w);   // waste: cleaning and cutting losses
+      t.push(keep <= 0 ? `<span style="color:var(--coral)">⚠ You sell it at ${fmt(p.price)}. No profit at this price${w > 1 ? ' after waste' : ''}.</span>` : `You sell it at ${fmt(p.price)} and keep about ${fmt(keep)}${w > 1 ? ' after waste' : ''}`); }
+    n.innerHTML = t.join('<br>');
+  });
+  $('supTotal').textContent = total ? `Total KES ${fmt(total)}` : ''; return total;
+}
+$('arrSup').addEventListener('input', e => {
+  const d = e.target.closest('.supline');
+  if(d && e.target.dataset.f === 'price') e.target.dataset.typed = e.target.value ? '1' : '';
+  if(d && e.target.dataset.f === 'id'){ d.querySelector('[data-f=price]').dataset.typed = ''; supFill(d); }
+  if(e.target.id === 'supN') document.querySelectorAll('.supline').forEach(supFill);
+  if(d || e.target.id === 'supN') supSum();
+});
+$('arrSup').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.supn){ $('supN').value = b.dataset.supn; document.querySelectorAll('.supline').forEach(supFill); supSum(); }
+  if(b.id === 'supMore') addSupLine();
+  if(b.dataset.suppay){ supPay = b.dataset.suppay; b.parentElement.querySelectorAll('.tbtn').forEach(x => x.classList.toggle('on', x === b)); $('supRefBox').classList.toggle('hide', supPay !== 'mpesa');
+    $('supHint').textContent = supPay === 'cash' ? 'It comes off the cash you count at cash-up.' : supPay === 'credit' ? 'It is added to what we owe this supplier. Hemed pays it on the Buying page.' : ''; }
+});
+$('arrSup').addEventListener('submit', async e => {
+  e.preventDefault();
+  const lines = [...document.querySelectorAll('.supline')].map(supRow).filter(l => l.id || l.qty || l.price);
+  if(!lines.length || lines.some(l => !l.id || !(l.qty > 0) || !(l.price > 0))) return toast('Fill in the fish, weight and price', true);
+  if(!supPay) return toast('Choose how it was paid', true);
+  const total = supSum(), name = $('supN').value.trim();
+  // fish of ours that came from Shimoni is not a purchase
+  const ours = lines.map(l => arrWay.find(w => w.name === products.find(p => p.id === l.id)?.name)).filter(Boolean);
+  if(!confirm(`${ours.length ? `⚠ ${ours.map(w => w.name).join(', ')} is also on its way from Shimoni. Use this only if ${name} is a different supplier.\n\n` : ''}${name}\n${lines.map(l => `${products.find(p => p.id === l.id).name}: ${l.qty} × ${fmt(l.price)}`).join('\n')}\nTotal KES ${fmt(total)}\n\nSave?`)) return;
+  $('supSave').disabled = true;
+  const { error } = await sb.rpc('shop_supplier_receive', { p_client:supClient, p_supplier:name, p_lines:lines, p_pay:supPay, p_ref:supPay === 'mpesa' ? $('supRef').value.trim() || null : null });
+  if(error){ $('supSave').disabled = false; return toast(error.message, true); }
+  supClient = crypto.randomUUID(); toast(`✓ Received from ${name}`); await loadProducts(); await loadArrivals(); await loadSuppliers(); loadRecon();
+});
 
 /* ---------- add stock (intake) ---------- */
 async function quickAddStock(id){
